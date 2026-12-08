@@ -27,7 +27,6 @@ import (
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/exchange"
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/jsonbody"
-	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
 
@@ -79,7 +78,7 @@ func appendSuffixToItems(jsonable any) error {
 
 // Serialize serializes the metadata instance to JSON as sent over HTTP.
 func Serialize(instance types.IClass) ([]byte, error) {
-	jsonable, err := jsonization.ToJsonable(instance)
+	jsonable, err := jsonbody.ToJsonable(instance)
 	if err != nil {
 		return nil, exchange.InvalidArgument("the metadata can not be serialized to JSON: %v", err)
 	}

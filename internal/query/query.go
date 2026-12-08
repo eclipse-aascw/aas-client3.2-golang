@@ -14,7 +14,6 @@ import (
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/exchange"
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/jsonbody"
-	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/stringification"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
@@ -50,7 +49,7 @@ func (q Query) Encode() string {
 // The JSON is written as json.dumps of Python does by default, so that both
 // clients send the same query.
 func EncodeInstance(instance types.IClass) (string, error) {
-	jsonable, err := jsonization.ToJsonable(instance)
+	jsonable, err := jsonbody.ToJsonable(instance)
 	if err != nil {
 		return "", exchange.InvalidArgument("the instance can not be serialized to JSON: %v", err)
 	}

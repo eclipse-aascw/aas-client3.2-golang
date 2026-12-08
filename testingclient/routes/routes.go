@@ -42,7 +42,6 @@ import (
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/internal/check"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/submodel"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/submodelrepository"
-	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
 
@@ -329,7 +328,7 @@ func marshal(value any) (string, error) {
 // does not say whether a reference read through a shell starts with the key
 // of the shell.
 func referenceKeys(reference types.IReference) (string, error) {
-	jsonable, err := jsonization.ToJsonable(reference)
+	jsonable, err := jsonbody.ToJsonable(reference)
 	if err != nil {
 		return "", err
 	}

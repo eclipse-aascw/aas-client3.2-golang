@@ -38,7 +38,7 @@ const maxSafeInteger = 1<<53 - 1
 // literal of a query which is not finite, give an error matching
 // client.ErrInvalidArgument.
 func Serialize(instance types.IClass) ([]byte, error) {
-	jsonable, err := jsonization.ToJsonable(instance)
+	jsonable, err := ToJsonable(instance)
 	if err != nil {
 		return nil, exchange.InvalidArgument("the instance can not be serialized to JSON: %v", err)
 	}
@@ -374,4 +374,18 @@ func stringsFrom(items []any, what string) ([]string, error) {
 		result[i] = text
 	}
 	return result, nil
+}
+
+// ToJsonable converts the instance with jsonization.ToJsonable of
+// aas-core3.2, and gives an error instead of the panic of aas-core3.2 when
+// a required property of the instance or of one in it is nil, such as the
+// condition of a query.
+func ToJsonable(instance types.IClass) (jsonable map[string]any, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			jsonable = nil
+			err = fmt.Errorf("a required property is missing: %v", recovered)
+		}
+	}()
+	return jsonization.ToJsonable(instance)
 }

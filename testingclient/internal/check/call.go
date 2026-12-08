@@ -31,9 +31,9 @@ import (
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
 	"github.com/eclipse-aascw/aas-client3.2-golang/description"
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/exchange"
+	"github.com/eclipse-aascw/aas-client3.2-golang/internal/jsonbody"
 	"github.com/eclipse-aascw/aas-client3.2-golang/profiles"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient"
-	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
 
@@ -138,7 +138,7 @@ func serialize(instances []types.IClass) string {
 			continue
 		}
 
-		jsonable, err := jsonization.ToJsonable(instance)
+		jsonable, err := jsonbody.ToJsonable(instance)
 		if err != nil {
 			fmt.Fprintf(&b, "error: %v\n", err)
 			continue

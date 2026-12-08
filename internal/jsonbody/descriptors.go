@@ -10,7 +10,6 @@ import (
 	"slices"
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/exchange"
-	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
 
@@ -30,7 +29,7 @@ var submodelDescriptorKeyOrder = []string{
 // order of the properties of the submodel descriptors in it, at the top level
 // or in a descriptor of a shell.
 func orderedJsonable(instance types.IClass) (any, error) {
-	jsonable, err := jsonization.ToJsonable(instance)
+	jsonable, err := ToJsonable(instance)
 	if err != nil {
 		return nil, err
 	}

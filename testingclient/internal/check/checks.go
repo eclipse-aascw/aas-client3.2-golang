@@ -16,7 +16,6 @@ import (
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/exchange"
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/jsonbody"
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/valueonly"
-	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 	"github.com/eclipse-aascw/aas-core3.2-golang/verification"
 )
@@ -343,7 +342,7 @@ var unordered = map[string]string{
 // meaning: the optional attributes with a default in Part 1 are set to it,
 // and the elements named by their ID-shorts are sorted by them.
 func Canonical(instance types.IClass) (any, error) {
-	jsonable, err := jsonization.ToJsonable(instance)
+	jsonable, err := jsonbody.ToJsonable(instance)
 	if err != nil {
 		return nil, err
 	}

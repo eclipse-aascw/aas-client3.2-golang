@@ -52,7 +52,6 @@ import (
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/exchange"
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/jsonbody"
-	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/stringification"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 	"github.com/eclipse-aascw/aas-core3.2-golang/verification"
@@ -141,7 +140,7 @@ func isWithoutValueOnly(element types.ISubmodelElement) bool {
 }
 
 func modelTypeName(instance types.IClass) string {
-	jsonable, err := jsonization.ToJsonable(instance)
+	jsonable, err := jsonbody.ToJsonable(instance)
 	if err == nil {
 		if name, ok := jsonable["modelType"].(string); ok {
 			return name
@@ -277,7 +276,7 @@ func objectOf[T types.ISubmodelElement](elements []T) (jsonbody.Object, error) {
 }
 
 func reference(aReference types.IReference) (any, error) {
-	return jsonization.ToJsonable(aReference)
+	return jsonbody.ToJsonable(aReference)
 }
 
 // valueOf serializes the value of the element without its ID-short, or gives
@@ -437,7 +436,7 @@ func fieldsOf(element types.ISubmodelElement) (jsonbody.Object, error) {
 		if casted.SpecificAssetIDs() != nil {
 			items := make([]any, len(casted.SpecificAssetIDs()))
 			for i, specificAssetID := range casted.SpecificAssetIDs() {
-				jsonable, err := jsonization.ToJsonable(specificAssetID)
+				jsonable, err := jsonbody.ToJsonable(specificAssetID)
 				if err != nil {
 					return nil, err
 				}
