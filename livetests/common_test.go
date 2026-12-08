@@ -213,9 +213,27 @@ func submodelDescriptor(submodelIdentifier string, idShort *string) types.ISubmo
 func waitForBulk(
 	ctx context.Context, server client.Server, handleID string, timeout time.Duration,
 ) error {
+	return waitForBulkWith(ctx, clientBulk, server, handleID, timeout)
+}
+
+// bulkFunctions are the functions which follow a bulk operation: those of
+// the client, or those of the sequential testing client, which check the
+// effect of the bulk operation once they tell its outcome.
+type bulkFunctions struct {
+	status func(ctx context.Context, server client.Server, handleID string) (*asyncbulk.BulkStatus, error)
+	result func(ctx context.Context, server client.Server, handleID string) error
+}
+
+// clientBulk are the functions of the client.
+var clientBulk = bulkFunctions{status: asyncbulk.BulkGetAsyncStatus, result: asyncbulk.BulkGetAsyncResult}
+
+// waitForBulkWith is waitForBulk with the given functions.
+func waitForBulkWith(
+	ctx context.Context, bulk bulkFunctions, server client.Server, handleID string, timeout time.Duration,
+) error {
 	deadline := time.Now().Add(timeout)
 	for {
-		status, err := asyncbulk.BulkGetAsyncStatus(ctx, server, handleID)
+		status, err := bulk.status(ctx, server, handleID)
 		if err != nil {
 			return err
 		}
@@ -235,17 +253,17 @@ func waitForBulk(
 		time.Sleep(wait)
 	}
 
-	failure := asyncbulk.BulkGetAsyncResult(ctx, server, handleID)
+	failure := bulk.result(ctx, server, handleID)
 	if failure != nil && !errors.Is(failure, client.ErrBadRequest) {
 		return failure
 	}
 
-	if _, err := asyncbulk.BulkGetAsyncStatus(ctx, server, handleID); err != nil &&
+	if _, err := bulk.status(ctx, server, handleID); err != nil &&
 		!errors.Is(err, client.ErrNotFound) {
 		return err
 	}
 
-	if err := asyncbulk.BulkGetAsyncResult(ctx, server, handleID); err != nil &&
+	if err := bulk.result(ctx, server, handleID); err != nil &&
 		!errors.Is(err, client.ErrNotFound) && !errors.Is(err, client.ErrBadRequest) {
 		return err
 	}

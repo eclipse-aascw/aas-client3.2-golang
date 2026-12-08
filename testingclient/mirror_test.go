@@ -136,3 +136,46 @@ func TestEveryFunctionIsMirrored(t *testing.T) {
 		})
 	}
 }
+
+// TestEverySequentialFunctionIsMirrored checks that every API package of the
+// client has a mirror in testingclient/sequential with every exported
+// function of the client with the same signature, whose doc comment starts
+// with the one of the client, and with the exported types and constants.
+func TestEverySequentialFunctionIsMirrored(t *testing.T) {
+	root := repositoryRoot(t)
+	packages, err := conformance.DiscoverPackages(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(packages) == 0 {
+		t.Fatal("expected to discover the API packages of the client, but found none")
+	}
+
+	for _, discovered := range packages {
+		t.Run(discovered.Dir, func(t *testing.T) {
+			original := parsePackage(t, filepath.Join(root, filepath.FromSlash(discovered.Dir)))
+			mirror := parsePackage(t, filepath.Join(root, "testingclient", "sequential", filepath.FromSlash(discovered.Dir)))
+
+			if got, want := slices.Sorted(maps.Keys(mirror.functions)),
+				slices.Sorted(maps.Keys(original.functions)); !slices.Equal(got, want) {
+				t.Fatalf("the exported functions differ:\nmirror: %v\nclient: %v", got, want)
+			}
+
+			for name, want := range original.functions {
+				got := mirror.functions[name]
+				if render(t, got.Type) != render(t, want.Type) {
+					t.Errorf("%s: the signature differs:\n%s\n%s", name, render(t, got.Type), render(t, want.Type))
+				}
+				if !strings.HasPrefix(got.Doc.Text(), want.Doc.Text()) {
+					t.Errorf("%s: the doc comment does not start with the one of the client", name)
+				}
+			}
+
+			for name, exported := range original.names {
+				if exported && !mirror.names[name] {
+					t.Errorf("the exported name %s of the client is missing", name)
+				}
+			}
+		})
+	}
+}
