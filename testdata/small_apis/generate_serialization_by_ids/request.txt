@@ -1,0 +1,2 @@
+GET https://example.com/api/v3.2/serialization?aasIds=aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvYWFzLzE_eD3DvA&submodelIds=dXJuOmV4YW1wbGU6c206MQ&submodelIds=dXJuOmV4YW1wbGU6c206Mg&includeConceptDescriptions=false
+Accept: application/json

@@ -1,0 +1,39 @@
+POST https://example.com/api/v3.2/query/concept-descriptions?limit=5&cursor=abc
+Accept: application/json
+Content-Type: application/json
+
+{
+  "$select": "id",
+  "$condition": {
+    "$and": [
+      {
+        "$eq": [
+          {
+            "$field": "$sm#idShort"
+          },
+          {
+            "$strVal": "Nameplate"
+          }
+        ]
+      },
+      {
+        "$gt": [
+          {
+            "$field": "$sme.speed#value"
+          },
+          {
+            "$numVal": 5
+          }
+        ]
+      }
+    ]
+  },
+  "$filters": [
+    {
+      "$fragment": "$sme.secret",
+      "$condition": {
+        "$boolean": false
+      }
+    }
+  ]
+}

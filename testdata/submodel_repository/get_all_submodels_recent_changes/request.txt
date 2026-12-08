@@ -1,0 +1,2 @@
+GET https://example.com/api/v3.2/submodels/$recent-changes?semanticId=eyJ0eXBlIjogIkV4dGVybmFsUmVmZXJlbmNlIiwgImtleXMiOiBbeyJ0eXBlIjogIkdsb2JhbFJlZmVyZW5jZSIsICJ2YWx1ZSI6ICJodHRwczovL2V4YW1wbGUuY29tL3NlbWFudGljcy9uYW1lcGxhdGUifV19&idShort=motor&createdFrom=2026-01-01T00%3A00%3A00%2B00%3A00&updatedFrom=2026-03-01T00%3A00%3A00%2B00%3A00&limit=5&cursor=abc
+Accept: application/json

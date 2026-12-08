@@ -1,0 +1,8 @@
+DELETE https://example.com/api/v3.2/bulk/shell-descriptors
+Accept: application/json
+Content-Type: application/json
+
+[
+  "urn:example:aas:1",
+  "urn:example:aas:2"
+]

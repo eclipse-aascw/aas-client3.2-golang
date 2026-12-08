@@ -1,0 +1,35 @@
+{
+  "$select": "id",
+  "$condition": {
+    "$and": [
+      {
+        "$match": [
+          {
+            "$eq": [
+              {"$field": "$sm#supplementalSemanticIds[].keys[].value"},
+              {"$strVal": "https://example.org/semantic-id"}
+            ]
+          },
+          {
+            "$gt": [
+              {"$numCast": {"$field": "$sme.OperationalData.Temperature#value"}},
+              {"$numVal": 42.5}
+            ]
+          }
+        ]
+      },
+      {"$not": {"$boolean": false}}
+    ]
+  },
+  "$filters": [
+    {
+      "$fragment": "$aasdesc#submodelDescriptors[].supplementalSemanticIds[].keys[]",
+      "$condition": {
+        "$contains": [
+          {"$field": "$smdesc#semanticId.keys[].value"},
+          {"$strVal": "admin-shell"}
+        ]
+      }
+    }
+  ]
+}

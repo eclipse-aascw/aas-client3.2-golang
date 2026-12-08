@@ -1,0 +1,5 @@
+POST https://example.com/api/v3.2/packages
+Accept: application/json
+Content-Type: multipart/form-data; boundary=boundary
+
+b'--boundary\r\nContent-Disposition: form-data; name="aasIds"\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nhttps://example.com/ids/aas/1?x=\xc3\xbc\r\n--boundary\r\nContent-Disposition: form-data; name="aasIds"\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nurn:example:aas:2\r\n--boundary\r\nContent-Disposition: form-data; name="file"; filename="package.aasx"\r\nContent-Type: application/asset-administration-shell-package\r\n\r\nPK\x03\x04\r\n--boundary--\r\n'

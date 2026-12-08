@@ -1,0 +1,13 @@
+POST https://example.com/api/v3.2/shells/dXJuOmV4YW1wbGU6YWFzOjE/submodel-refs
+Accept: application/json
+Content-Type: application/json
+
+{
+  "type": "ModelReference",
+  "keys": [
+    {
+      "type": "Submodel",
+      "value": "https://example.com/ids/sm/1?x=ü"
+    }
+  ]
+}

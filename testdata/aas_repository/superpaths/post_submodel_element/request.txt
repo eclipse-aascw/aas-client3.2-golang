@@ -1,0 +1,10 @@
+POST https://example.com/api/v3.2/shells/dXJuOmV4YW1wbGU6YWFzOjE/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8/submodel-elements
+Accept: application/json
+Content-Type: application/json
+
+{
+  "idShort": "speed",
+  "valueType": "xs:int",
+  "value": "5",
+  "modelType": "Property"
+}

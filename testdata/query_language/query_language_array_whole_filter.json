@@ -1,0 +1,20 @@
+{
+  "$condition": {
+    "$boolean": true
+  },
+  "$filters": [
+    {
+      "$fragment": "$sme.someIdShort",
+      "$condition": {
+        "$eq": [
+          {
+            "$field": "$sme.someIdShort[]#value"
+          },
+          {
+            "$strVal": "val"
+          }
+        ]
+      }
+    }
+  ]
+}

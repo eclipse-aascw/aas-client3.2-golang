@@ -1,0 +1,8 @@
+PUT https://example.com/api/v3.2/shells/dXJuOmV4YW1wbGU6YWFzOjE/asset-information
+Accept: application/json
+Content-Type: application/json
+
+{
+  "assetKind": "Instance",
+  "globalAssetId": "urn:example:asset:1"
+}

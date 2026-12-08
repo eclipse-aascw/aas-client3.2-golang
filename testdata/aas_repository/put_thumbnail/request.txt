@@ -1,0 +1,5 @@
+PUT https://example.com/api/v3.2/shells/dXJuOmV4YW1wbGU6YWFzOjE/asset-information/thumbnail
+Accept: application/json
+Content-Type: multipart/form-data; boundary=boundary
+
+b'--boundary\r\nContent-Disposition: form-data; name="file"; filename="thumbnail.png"\r\nContent-Type: image/png\r\n\r\n\x89PNG\r\n--boundary--\r\n'

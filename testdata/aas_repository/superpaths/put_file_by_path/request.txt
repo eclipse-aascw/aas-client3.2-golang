@@ -1,0 +1,5 @@
+PUT https://example.com/api/v3.2/shells/dXJuOmV4YW1wbGU6YWFzOjE/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8/submodel-elements/motor.list%5B0%5D/attachment
+Accept: application/json
+Content-Type: multipart/form-data; boundary=boundary
+
+b'--boundary\r\nContent-Disposition: form-data; name="file"; filename="manual.pdf"\r\nContent-Type: application/pdf\r\n\r\nsome content\r\n--boundary--\r\n'

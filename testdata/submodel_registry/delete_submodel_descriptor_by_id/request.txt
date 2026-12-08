@@ -1,0 +1,2 @@
+DELETE https://example.com/api/v3.2/submodel-descriptors/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8
+Accept: application/json

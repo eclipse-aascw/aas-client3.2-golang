@@ -1,0 +1,15 @@
+POST https://example.com/api/v3.2/shell-descriptors/dXJuOmV4YW1wbGU6YWFzOjE/submodel-descriptors
+Accept: application/json
+Content-Type: application/json
+
+{
+  "endpoints": [
+    {
+      "protocolInformation": {
+        "href": "https://example.com/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8"
+      },
+      "interface": "SUBMODEL-3.2"
+    }
+  ],
+  "id": "https://example.com/ids/sm/1?x=ü"
+}

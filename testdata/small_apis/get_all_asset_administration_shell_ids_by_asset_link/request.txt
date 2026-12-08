@@ -1,0 +1,2 @@
+GET https://example.com/api/v3.2/lookup/shells?assetIds=eyJuYW1lIjogImdsb2JhbEFzc2V0SWQiLCAidmFsdWUiOiAidXJuOmE6MSJ9&assetIds=eyJuYW1lIjogInNlcmlhbE51bWJlciIsICJ2YWx1ZSI6ICIxIn0&limit=2&cursor=abc
+Accept: application/json

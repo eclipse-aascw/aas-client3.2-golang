@@ -1,0 +1,2 @@
+GET https://example.com/api/v3.2/shells/$reference?idShort=someShell&limit=1
+Accept: application/json

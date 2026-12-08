@@ -1,0 +1,5 @@
+PATCH https://example.com/api/v3.2/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8/submodel-elements/motor.speed/$value
+Accept: application/json
+Content-Type: application/json
+
+1.5

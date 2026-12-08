@@ -1,0 +1,9 @@
+PATCH https://example.com/api/v3.2/shells/dXJuOmV4YW1wbGU6YWFzOjE/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8/$metadata
+Accept: application/json
+Content-Type: application/json
+
+{
+  "idShort": "motor",
+  "id": "https://example.com/ids/sm/1?x=ü",
+  "modelType": "Submodel"
+}

@@ -11,3 +11,20 @@ path = ["AUTHORS", "go.mod"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 aas-client3.2-golang AUTHORS"
 SPDX-License-Identifier = "MIT"
+
+# The golden files (recorded requests and responses) and the test inputs are
+# shared with aas-client3.2-python, and compared byte by byte by the tests.
+# Many of them (e.g., JSON) can not carry a comment.
+[[annotations]]
+path = "testdata/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 aas-client3.2-python AUTHORS", "2026 aas-client3.2-golang AUTHORS"]
+SPDX-License-Identifier = "MIT"
+
+# The OpenAPI documents are copied verbatim from admin-shell-io/aas-specs-api.
+# They are published by IDTA under CC BY 4.0, as stated in their info.license.
+[[annotations]]
+path = "testdata/openapi/**/*.yaml"
+precedence = "override"
+SPDX-FileCopyrightText = "Industrial Digital Twin Association e. V."
+SPDX-License-Identifier = "CC-BY-4.0"

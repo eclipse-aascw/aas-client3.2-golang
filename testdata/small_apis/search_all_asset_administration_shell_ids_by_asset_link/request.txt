@@ -1,0 +1,10 @@
+POST https://example.com/api/v3.2/lookup/shellsByAssetLink?limit=2
+Accept: application/json
+Content-Type: application/json
+
+[
+  {
+    "name": "globalAssetId",
+    "value": "urn:a:1"
+  }
+]

@@ -1,0 +1,44 @@
+{
+  "$condition": {
+    "$eq": [
+      {
+        "$field": "$sm#semanticId"
+      },
+      {
+        "$strVal": "https://admin-shell.io/idta/nameplate/3/0/Nameplate"
+      }
+    ]
+  },
+  "$filters": [
+    {
+      "$fragment": "$sme#value",
+      "$condition": {
+        "$not": {
+          "$eq": [
+            {
+              "$field": "$sm#semanticId.keys[].value"
+            },
+            {
+              "$strVal": "https://example.com/semantic-id/hide-value"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "$fragment": "$sm#semanticId.keys[]",
+      "$condition": {
+        "$not": {
+          "$eq": [
+            {
+              "$field": "$sm#semanticId.keys[].value"
+            },
+            {
+              "$strVal": "https://example.com/semantic-id/hide-value"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

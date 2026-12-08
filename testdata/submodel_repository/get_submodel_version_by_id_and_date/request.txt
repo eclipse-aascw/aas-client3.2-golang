@@ -1,0 +1,2 @@
+GET https://example.com/api/v3.2/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8/$history?level=core&extent=withoutBlobValue&date=2026-11-02T12%3A30%3A15.250000%2B00%3A00
+Accept: application/json

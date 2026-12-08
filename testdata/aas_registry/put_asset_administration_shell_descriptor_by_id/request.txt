@@ -1,0 +1,31 @@
+PUT https://example.com/api/v3.2/shell-descriptors/dXJuOmV4YW1wbGU6YWFzOjE
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": "urn:example:aas:1",
+  "assetKind": "Instance",
+  "endpoints": [
+    {
+      "protocolInformation": {
+        "href": "https://example.com/shells/dXJuOmV4YW1wbGU6YWFzOjE"
+      },
+      "interface": "AAS-3.2"
+    }
+  ],
+  "globalAssetId": "urn:example:asset:1",
+  "idShort": "someShell",
+  "submodelDescriptors": [
+    {
+      "endpoints": [
+        {
+          "protocolInformation": {
+            "href": "https://example.com/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8"
+          },
+          "interface": "SUBMODEL-3.2"
+        }
+      ],
+      "id": "https://example.com/ids/sm/1?x=ü"
+    }
+  ]
+}
