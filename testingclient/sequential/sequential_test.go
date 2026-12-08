@@ -74,9 +74,9 @@ func TestPutSubmodelByIDRejectedWithoutEffect(t *testing.T) {
 
 func TestPutSubmodelByIDRejectedWithEffect(t *testing.T) {
 	server, _ := golden.NewServer(effecttest.Respond(t, effecttest.Submodel()), badRequest(), effecttest.Respond(t, effecttest.Motor()))
-	v := effecttest.Check(t, submodelrepository.PutSubmodelByID(t.Context(), server, effecttest.SubmodelID, effecttest.Motor()),
-		"rejected the request")
-	if !errors.Is(v.Cause, client.ErrBadRequest) {
+	err := submodelrepository.PutSubmodelByID(t.Context(), server, effecttest.SubmodelID, effecttest.Motor())
+	effecttest.Check(t, err, "rejected the request")
+	if v := (*testingclient.ViolationError)(nil); !errors.As(err, &v) || !errors.Is(v.Cause, client.ErrBadRequest) {
 		t.Fatalf("expected the rejection as the cause, but got: %v", v.Cause)
 	}
 }
@@ -198,7 +198,8 @@ func TestBulkFailedWithEffect(t *testing.T) {
 	effecttest.Check(t, err, "")
 	err = asyncbulk.BulkGetAsyncResult(t.Context(), server, handle.HandleID())
 	effecttest.Check(t, err, `"failed"`)
-	if v := effecttest.Check(t, err, "changed from nothing"); !errors.Is(v.Cause, client.ErrBadRequest) {
+	effecttest.Check(t, err, "changed from nothing")
+	if v := (*testingclient.ViolationError)(nil); !errors.As(err, &v) || !errors.Is(v.Cause, client.ErrBadRequest) {
 		t.Fatalf("expected the failure as the cause, but got: %v", v.Cause)
 	}
 }

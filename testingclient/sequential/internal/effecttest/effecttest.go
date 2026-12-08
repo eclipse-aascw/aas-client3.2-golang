@@ -138,14 +138,14 @@ func Content(body string) golden.Response {
 }
 
 // Check asserts that err is nil if want is empty, and a violation which
-// mentions want otherwise, and gives the violation.
-func Check(t *testing.T, err error, want string) *testingclient.ViolationError {
+// mentions want otherwise.
+func Check(t *testing.T, err error, want string) {
 	t.Helper()
 	if want == "" {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return nil
+		return
 	}
 	var v *testingclient.ViolationError
 	if !errors.As(err, &v) {
@@ -154,7 +154,6 @@ func Check(t *testing.T, err error, want string) *testingclient.ViolationError {
 	if !strings.Contains(v.Error(), want) {
 		t.Fatalf("expected the violation to mention %q, but got: %v", want, v)
 	}
-	return v
 }
 
 // Call calls a function of the sequential testing client.
