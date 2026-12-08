@@ -50,5 +50,8 @@ SPDX-License-Identifier: MIT
   every package of the testing client is run by its own tests, govulncheck
   and the JSON copies of the OpenAPI)
 * Add golangci-lint to CI, with the configuration in `.golangci.yml`
+* Add fuzz tests of the JSON parsing and serialization, the ValueOnly
+  serialization, the query parameters, the path segments, the handles and the
+  file names of the downloads, run for 30 seconds each on the pushes to `main`
 * Add REUSE-compliant copyright and license headers, the REUSE check and
   Dependabot
