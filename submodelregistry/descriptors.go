@@ -74,7 +74,7 @@ func parseGetAllSubmodelDescriptors(response *http.Response) (types.IGetSubmodel
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetSubmodelDescriptorsResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetSubmodelDescriptorsResultFromJsonable)
 }
 
 // PostSubmodelDescriptor registers a submodel with a new descriptor, and

@@ -147,6 +147,31 @@ func TestGetAllSubmodels(t *testing.T) {
 	golden.AssertSameInstance(t, page, got)
 }
 
+func TestPagesWithPropertiesOfTheServer(t *testing.T) {
+	// NOTE: Part 2 allows the servers to add properties of their own.
+	server, _ := golden.NewServer(
+		golden.JSON(http.StatusOK, []byte(`{"paging_metadata": {"cursor": "c1", "totalCount": 2}, `+
+			`"result": [{"modelType": "Submodel", "id": "urn:a"}], "self": "/submodels"}`)),
+		golden.JSON(http.StatusOK, []byte(`{"paging_metadata": {"totalCount": 2}, `+
+			`"result": [{"modelType": "Submodel", "id": "urn:b"}], "self": "/submodels"}`)),
+	)
+
+	var ids []string
+	for aSubmodel, err := range client.All(func(cursor *string) (types.IGetSubmodelsResult, error) {
+		return submodelrepository.GetAllSubmodels(t.Context(), server,
+			&submodelrepository.GetAllSubmodelsOptions{Cursor: cursor})
+	}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, aSubmodel.ID())
+	}
+
+	if !reflect.DeepEqual(ids, []string{"urn:a", "urn:b"}) {
+		t.Fatalf("unexpected identifiers: %v", ids)
+	}
+}
+
 func TestGetAllSubmodelsWithoutQuery(t *testing.T) {
 	page := types.NewGetSubmodelsResult(pagingMetadata(nil))
 	page.SetResult([]types.ISubmodel{})
@@ -429,6 +454,28 @@ func TestGetAllSubmodelElementsValueOnly(t *testing.T) {
 	golden.AssertSameInstance(t, page, got)
 }
 
+func TestGetAllSubmodelElementsValueOnlyAsAnObject(t *testing.T) {
+	// NOTE: The OpenAPI gives the result as an object keyed by the ID-shorts;
+	// the order of its keys is kept, also where it is not alphabetical.
+	server, _ := golden.NewServer(golden.JSON(http.StatusOK, []byte(
+		`{"paging_metadata": {}, "result": {"speed": 1.5, "readings": [10, null], "active": true}}`,
+	)))
+
+	got, err := submodelrepository.GetAllSubmodelElementsValueOnly(t.Context(), server, submodelID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expected := []types.JsonObject{
+		{"speed": 1.5},
+		{"readings": types.JsonArray{10.0, nil}},
+		{"active": true},
+	}
+	if !reflect.DeepEqual(got.Result(), expected) {
+		t.Fatalf("expected %v, but got %v", expected, got.Result())
+	}
+}
+
 func TestGetSubmodelElementByPathValueOnly(t *testing.T) {
 	got := golden.Call(t, dir+"get_submodel_element_by_path_value_only",
 		golden.JSON(http.StatusOK, []byte("5")),
@@ -463,6 +510,27 @@ func TestPatchValueOnlyOfAnOperationIsRefused(t *testing.T) {
 	}
 	if len(transport.Exchanges()) != 0 {
 		t.Fatalf("expected no request")
+	}
+}
+
+func TestIDShortPathWhichIsNoSegmentIsRefused(t *testing.T) {
+	// NOTE: ".." would address the submodel itself, after the server
+	// resolves the dot segment, so the deletion would delete the submodel.
+	for _, path := range []string{"", ".", ".."} {
+		server, transport := golden.NewServer()
+		err := submodelrepository.DeleteSubmodelElementByPath(t.Context(), server, submodelID, path)
+		if !errors.Is(err, client.ErrInvalidArgument) {
+			t.Fatalf("%q: expected ErrInvalidArgument, but got %v", path, err)
+		}
+
+		_, err = submodelrepository.GetOperationAsyncStatus(t.Context(), server, submodelID, path, handleID)
+		if !errors.Is(err, client.ErrInvalidArgument) {
+			t.Fatalf("%q: expected ErrInvalidArgument, but got %v", path, err)
+		}
+
+		if len(transport.Exchanges()) != 0 {
+			t.Fatalf("%q: expected no request", path)
+		}
 	}
 }
 

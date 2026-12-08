@@ -21,6 +21,9 @@ func TestFormatTimeAsPythonIsoformat(t *testing.T) {
 		{time.Date(2026, 11, 2, 12, 30, 15, 250_000_000, time.UTC), "2026-11-02T12:30:15.250000+00:00"},
 		{time.Date(2026, 1, 2, 3, 4, 5, 1, time.UTC), "2026-01-02T03:04:05.000000001+00:00"},
 		{time.Date(2026, 1, 2, 3, 4, 5, 0, time.FixedZone("", -(5*3600+30*60))), "2026-01-02T03:04:05-05:30"},
+		// NOTE: RFC 3339 has no offsets with seconds, such as the local mean
+		// time of Berlin (+00:53:28), so these times are written in UTC.
+		{time.Date(1890, 1, 2, 3, 4, 5, 0, time.FixedZone("LMT", 53*60+28)), "1890-01-02T02:10:37+00:00"},
 	} {
 		if got := query.FormatTime(aCase.value); got != aCase.expected {
 			t.Fatalf("expected %q, but got %q", aCase.expected, got)

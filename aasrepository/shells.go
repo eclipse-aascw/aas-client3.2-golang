@@ -86,7 +86,7 @@ func parseGetAllAssetAdministrationShells(response *http.Response) (types.IGetAs
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetAssetAdministrationShellsResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetAssetAdministrationShellsResultFromJsonable)
 }
 
 // PostAssetAdministrationShell creates a new Asset Administration Shell in
@@ -195,7 +195,7 @@ func parseGetAllAssetAdministrationShellsReference(response *http.Response) (typ
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetReferencesResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetReferencesResultFromJsonable)
 }
 
 // GetAllAssetAdministrationShellsRecentChangesOptions are the optional parameters of
@@ -277,5 +277,5 @@ func parseGetAllAssetAdministrationShellsRecentChanges(response *http.Response) 
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetAllAssetAdministrationShellsRecentChangesResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetAllAssetAdministrationShellsRecentChangesResultFromJsonable)
 }

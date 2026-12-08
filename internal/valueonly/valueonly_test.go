@@ -77,6 +77,29 @@ func TestUnsafeInteger(t *testing.T) {
 	}
 }
 
+func TestInexactDecimal(t *testing.T) {
+	// NOTE: A float64 would round these, so they are refused, as the integers
+	// beyond the safe range are.
+	for _, value := range []string{"12345678901234567.89", "0.30000000000000001"} {
+		_, err := valueonly.Serialize(property(new(value), types.DataTypeDefXSDDecimal, new("p")))
+		if !errors.Is(err, client.ErrInvalidArgument) {
+			t.Fatalf("%q: expected ErrInvalidArgument, but got %v", value, err)
+		}
+	}
+
+	for value, expected := range map[string]float64{"0.1": 0.1, "-1.250": -1.25, "123456.789": 123456.789} {
+		got, err := valueonly.Serialize(property(new(value), types.DataTypeDefXSDDecimal, new("p")))
+		if err != nil || got != expected {
+			t.Fatalf("%q: expected %v, but got %#v and %v", value, expected, got, err)
+		}
+	}
+
+	// NOTE: xs:double and xs:float are binary, so rounding them is expected.
+	if _, err := valueonly.Serialize(property(new("0.30000000000000001"), types.DataTypeDefXSDDouble, new("p"))); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestInfinity(t *testing.T) {
 	_, err := valueonly.Serialize(property(new("INF"), types.DataTypeDefXSDDouble, new("p")))
 	if !errors.Is(err, client.ErrInvalidArgument) {

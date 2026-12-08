@@ -120,7 +120,7 @@ func parseGetAllConceptDescriptions(
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetConceptDescriptionsResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetConceptDescriptionsResultFromJsonable)
 }
 
 // PostConceptDescription creates a new concept description in the
@@ -236,7 +236,7 @@ func parseGetAllConceptDescriptionsRecentChanges(
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(
+	return jsonbody.ParsePage(
 		response, jsonization.GetAllConceptDescriptionsRecentChangesResultFromJsonable,
 	)
 }

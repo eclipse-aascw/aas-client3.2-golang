@@ -7,6 +7,7 @@ package client_test
 import (
 	"errors"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
@@ -168,5 +169,45 @@ func TestAllOverIDs(t *testing.T) {
 	}
 	if !reflect.DeepEqual([]string{"a"}, got) {
 		t.Fatalf("unexpected identifiers: %v", got)
+	}
+}
+
+func TestAllStopsAfterTooManyEmptyPages(t *testing.T) {
+	// endless gives empty pages with new cursors forever, except for an item
+	// on the page itemAt.
+	endless := func(itemAt int) (func(*string) (types.IGetSubmodelsResult, error), *int) {
+		fetches := 0
+		return func(*string) (types.IGetSubmodelsResult, error) {
+			fetches++
+			ids := []string{}
+			if fetches == itemAt {
+				ids = []string{"1"}
+			}
+			return page(ids, new(strconv.Itoa(fetches))), nil
+		}, &fetches
+	}
+
+	fetch, fetches := endless(0)
+	var err error
+	for _, err = range client.All(fetch) {
+		if err != nil {
+			break
+		}
+	}
+	if !errors.Is(err, client.ErrTooManyEmptyPages) || *fetches != client.MaxEmptyPages {
+		t.Fatalf("expected ErrTooManyEmptyPages after %d pages, but got %v after %d",
+			client.MaxEmptyPages, err, *fetches)
+	}
+
+	// NOTE: A page with items starts the count again.
+	fetch, fetches = endless(client.MaxEmptyPages - 1)
+	for _, err = range client.All(fetch) {
+		if err != nil {
+			break
+		}
+	}
+	if !errors.Is(err, client.ErrTooManyEmptyPages) || *fetches != 2*client.MaxEmptyPages-1 {
+		t.Fatalf("expected ErrTooManyEmptyPages after %d pages, but got %v after %d",
+			2*client.MaxEmptyPages-1, err, *fetches)
 	}
 }

@@ -68,7 +68,7 @@ func parseGetAllSubmodelDescriptorsThroughSuperpath(response *http.Response) (ty
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetSubmodelDescriptorsResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetSubmodelDescriptorsResultFromJsonable)
 }
 
 // PostSubmodelDescriptorThroughSuperpath adds a new submodel descriptor to

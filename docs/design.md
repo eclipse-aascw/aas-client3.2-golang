@@ -270,10 +270,19 @@ authentication. The users' `*http.Client` is never modified.
 
 When the `*http.Client` follows a redirect to a domain which is neither the
 original one nor one of its subdomains, `net/http` drops the headers
-`Authorization`, `WWW-Authenticate` and `Cookie` which the request carried. A wrapping `http.RoundTripper` which adds a token, however,
-adds it to every request it sends, including the one to the other host. Hence
-the documented recipes for authentication add the token only for the origin of
+`Authorization`, `WWW-Authenticate` and `Cookie` which the request carried. A
+wrapping `http.RoundTripper` which adds a token, however, adds it to every
+request it sends, including the one to the other host. The `oauth2.Transport`
+of `golang.org/x/oauth2`, which the `*http.Client` of
+`clientcredentials.Config.Client` uses, is such a wrapper: a download which
+the server redirects to an external file sends the token to that host. Hence
+the documented recipe for authentication adds the token only for the origin of
 the server (see [Authentication](#authentication)).
+
+The client does not refuse the redirects to other origins on its own, since
+the servers redirect to the external resources of file elements (see
+[Streaming](#streaming)), and since the `http.RoundTripper` below the
+`CheckRedirect` would add the token anyway.
 
 ### Streaming
 
@@ -374,7 +383,8 @@ type Download struct {
 	// ContentLength as the server announced it, or -1 if it did not.
 	ContentLength int64
 
-	// FileName from Content-Disposition (filename or filename*), or "".
+	// FileName from Content-Disposition (filename or filename*), else from
+	// X-FileName, which Part 2 gives for the AASX packages, or "".
 	FileName string
 
 	// unexported: the body of the response
@@ -589,7 +599,10 @@ needs no check for a missing time zone, as the Python client does. It sends
 the time as the Python client does (`datetime.isoformat`), so that both
 clients send the same query: the date and time, the fractions of a second in
 microseconds (in nanoseconds if the time has them), since a version may last
-less than a second, and the offset of the location, `+00:00` for UTC.
+less than a second, and the offset of the location, `+00:00` for UTC. An
+offset with seconds, such as the local mean time which the time zones give
+before about 1900 (`+00:53:28` for Berlin), has no form in RFC 3339, so such a
+time is sent in UTC; `datetime.isoformat` would write the seconds.
 
 Query parameters which allow only a single value, such as the deprecated
 `level` of `GetAllSubmodels-Reference` (only `core`), are omitted.
@@ -827,7 +840,19 @@ The iterator stops at the first page without a cursor, and also at an empty
 cursor, which the specification forbids (Constraint AASa-001), since passing
 it back would most probably restart the listing. If the server gives a cursor
 which it has already given before, the iterator yields a
-`*client.RepeatedCursorError` instead of looping forever.
+`*client.RepeatedCursorError` instead of looping forever. A server which
+keeps giving empty pages with new cursors would still keep the iteration
+going, so after `client.MaxEmptyPages` (100) pages in a row without items the
+iterator yields `client.ErrTooManyEmptyPages`. The limit is generous, since a
+server which filters the items after paging them, for example by the access
+rules, gives empty pages legitimately.
+
+Part 2 allows the servers to add properties of their own to the pages, such
+as `totalCount` in the paging metadata, but aas-core3.2-golang refuses every
+property which it does not know. Hence the client drops all the properties of
+a page but `paging_metadata` and `result`, and all the properties of the
+paging metadata but `cursor`, before the de-serialization
+(`jsonbody.AdaptPage`), for every paged result.
 
 ### Errors
 
@@ -875,7 +900,8 @@ A response which can not be de-serialized gives a
 the body and the de-serialization error (`Unwrap`). Arguments which the client
 refuses before sending anything (an empty sequence for a bulk operation, a
 query which selects the other kind of result, a value which has no ValueOnly
-serialization) give an error that matches `client.ErrInvalidArgument`. The
+serialization, an ID-short path or a handle which is `""`, `"."` or `".."`)
+give an error that matches `client.ErrInvalidArgument`. The
 functions never panic on their input.
 
 The client is strict about the `Content-Type` of the responses which it
@@ -978,8 +1004,10 @@ them. This spares the users writing the ValueOnly serialization by hand, which
 is easy to get wrong (`"5"` instead of `5` for an `xs:int`). The client
 returns an error matching `client.ErrInvalidArgument` before sending anything
 if an instance has no ValueOnly serialization (an operation or a capability),
-or if a value can not be represented in JSON (an `xs:double` of `INF`, or an
-integer out of the safe range).
+or if a value can not be represented in JSON (an `xs:double` of `INF`, an
+integer out of the safe range, or an `xs:decimal` with a fraction which a
+`float64` does not represent exactly, such as `12345678901234567.89`, which
+would otherwise be rounded silently).
 
 The serialization lives in `internal/valueonly`, and follows the same rules as
 the Python client: the prose, the data type to value mapping and the examples
@@ -990,13 +1018,21 @@ indices are the same as in the normal serialization, and the integral numbers
 are written without a fraction (`5`, not `5.0`). Both clients serialize the
 same instances to the same bytes; the shared golden files check this.
 
-**The pages are arrays.** The OpenAPI types the results of
-`GetAllSubmodels-ValueOnly` and `GetAllSubmodelElements-ValueOnly` as a single
-JSON object instead of an array, which can not hold a page of several
-submodels. aas-core3.2-golang follows the prose of Part 2 and [Eclipse BaSyx Go
-components][basyx-go] instead, and so does the client: both pages are arrays,
-and each item of the page of the submodel elements is a JSON object with a
-single key, the ID-short of the element.
+**The pages.** The OpenAPI types the result of `GetAllSubmodels-ValueOnly` as
+a single submodel value, a JSON object, which can not hold a page of several
+submodels. aas-core3.2-golang follows the prose of Part 2 and [Eclipse BaSyx
+Go components][basyx-go] instead, and so does the client: the page is an
+array of submodel values.
+
+The result of `GetAllSubmodelElements-ValueOnly` is a different case: the
+OpenAPI types it as a single JSON object keyed by the ID-shorts of the
+elements, which does hold several elements. aas-core3.2-golang and
+[Eclipse BaSyx Go components][basyx-go] give it as an array of JSON objects
+with a single key, the ID-short of the element, which keeps the order of the
+elements in the submodel. The client accepts both forms and gives the array:
+it turns an object into the array in the order of its keys in the body of the
+response, although JSON gives the keys of an object no meaning of order
+(`jsonbody.ElementValuePageAdapter`).
 
 ### Paths
 
@@ -1036,7 +1072,10 @@ the element is not an operation.
 invocation with 202, and gives the status endpoint
 `.../operation-status/{handleId}` in the header `Location`, without a body.
 `InvokeOperationAsync` takes the handle from the last segment of that path,
-and returns it as a `types.IOperationHandle`. The client never makes up a
+and returns it as a `types.IOperationHandle`. For a ValueOnly invocation,
+Part 2 adds `/$value` to the endpoints, so the location may end in
+`.../operation-status/{handleId}/$value`; the handle is the segment before
+it, and the users get the result with `GetOperationAsyncResultValueOnly`. The client never makes up a
 handle, but only sends back the one from the `Location`, which is already in
 the form the server expects. Hence it does not encode the handle in base64url
 again, but only escapes it as a path segment. This works with the servers
@@ -1153,7 +1192,8 @@ reasons as in the Python client: the prose of Part 2 gives both results as
 The paging metadata of a query result may state the `resultType` (such as
 `Submodel` or `Identifier`), which the paging metadata of aas-core3.2-golang
 does not know. The client checks that it matches the kind of result which was
-asked for, and removes it before the de-serialization. The OpenAPI requires
+asked for, and removes it before the de-serialization, together with the
+other properties of the server (see [Pagination](#pagination)). The OpenAPI requires
 the paging metadata in all the query results except
 `QueryResultAssetAdministrationShell`; the client accepts a missing paging
 metadata there as a page without a cursor, and refuses it elsewhere.
@@ -1299,13 +1339,18 @@ does not fit the requested resource.
 The library does not implement any login mechanism. Every login mechanism
 lives in the `*http.Client`:
 
-* OIDC and OAuth 2: for example, the `*http.Client` of
-  `golang.org/x/oauth2/clientcredentials.Config.Client`, which obtains and
-  refreshes the tokens with the client credentials flow,
-* basic authentication and API keys: a wrapping `http.RoundTripper` which
-  sets the header,
+* OIDC, OAuth 2, basic authentication and API keys: a wrapping
+  `http.RoundTripper` which sets the header `Authorization` (or the header of
+  the API key) only for the origin of the server, as `BearerTransport` below,
 * mutual TLS: the client certificate in the `tls.Config` of the
   `*http.Transport`.
+
+The `*http.Client` of `golang.org/x/oauth2/clientcredentials.Config.Client` is
+not enough on its own: its `oauth2.Transport` adds the token to every request,
+including a redirect which the `*http.Client` follows to another host (see
+[Redirects](#redirects)). Its token source, `clientcredentials.Config.TokenSource`,
+obtains and refreshes the tokens with the client credentials flow, and plugs
+into `BearerTransport` as its `TokenProvider` (see below).
 
 ### Token Revocation
 
@@ -1334,8 +1379,16 @@ type TokenProvider interface {
 
 type BearerTransport struct {
 	Base     http.RoundTripper
-	Origin   string // such as "https://aas.example.com"
+	Origin   string // such as "https://aas.example.com", see originOf
 	Provider TokenProvider
+}
+
+// originOf gives the scheme and the host of u, with the port only if u has
+// one, in lower case, such as "https://aas.example.com". A URL which gives
+// the default port explicitly is another origin here, so the token is left
+// out rather than sent to the wrong host.
+func originOf(u *url.URL) string {
+	return strings.ToLower(u.Scheme + "://" + u.Host)
 }
 
 func (t *BearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -1371,6 +1424,51 @@ func (t *BearerTransport) send(req *http.Request) (*http.Response, error) {
 	withToken := req.Clone(req.Context())
 	withToken.Header.Set("Authorization", "Bearer "+token)
 	return t.Base.RoundTrip(withToken)
+}
+```
+
+With the client credentials flow of `golang.org/x/oauth2`, the token
+provider wraps the token source of `clientcredentials.Config`, and starts a
+new one to invalidate the token:
+
+```go
+type ClientCredentials struct {
+	Config *clientcredentials.Config
+
+	mu     sync.Mutex
+	source oauth2.TokenSource
+}
+
+func (c *ClientCredentials) Token(context.Context) (string, error) {
+	c.mu.Lock()
+	if c.source == nil {
+		// NOTE: The source keeps its context for the later tokens, so it
+		// must not be the context of a single request.
+		c.source = c.Config.TokenSource(context.Background())
+	}
+	source := c.source
+	c.mu.Unlock()
+
+	token, err := source.Token()
+	if err != nil {
+		return "", err
+	}
+	return token.AccessToken, nil
+}
+
+func (c *ClientCredentials) Invalidate() {
+	c.mu.Lock()
+	c.source = nil
+	c.mu.Unlock()
+}
+
+server := client.Server{
+	HTTPClient: &http.Client{Transport: &BearerTransport{
+		Base:     http.DefaultTransport,
+		Origin:   "https://aas.example.com",
+		Provider: &ClientCredentials{Config: config},
+	}},
+	BaseURL: "https://aas.example.com/api/v3.2",
 }
 ```
 

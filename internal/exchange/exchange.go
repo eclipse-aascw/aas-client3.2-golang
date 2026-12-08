@@ -22,8 +22,12 @@ import (
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
 
-// MaxErrorBodySize is the maximum number of bytes read from the body of an
-// error response, so that a misbehaving server can not exhaust the memory.
+// MaxErrorBodySize is the maximum number of bytes of the body of an error
+// response which a *client.HTTPError keeps.
+//
+// It limits the memory only for the downloads ([Download]), which check the
+// status before reading the body. [Do] reads the whole body of every other
+// response, also of an error, before it is checked.
 const MaxErrorBodySize = 1 << 20
 
 // EncodeID encodes the identifier in base64url without padding, as the
@@ -39,6 +43,24 @@ func EncodeID(identifier string) string {
 // the slash, the same as urllib.parse.quote(text, safe="") in Python.
 func EncodeSegment(text string) string {
 	return strings.ReplaceAll(url.QueryEscape(text), "+", "%20")
+}
+
+// PathSegment encodes text, a parameter of the path such as an ID-short path
+// or a handle, as a single segment of a path with [EncodeSegment].
+//
+// The text "", "." or ".." gives an error matching client.ErrInvalidArgument
+// before anything is sent, since it would address another resource: an empty
+// segment the collection, and "." and ".." are dot segments (RFC 3986),
+// which the servers resolve, so that, for example, deleting the element ".."
+// would delete the whole submodel. The other parameters of the paths are
+// encoded in base64url, which never gives "." or "..".
+func PathSegment(what string, text string) (string, error) {
+	if text == "" || text == "." || text == ".." {
+		return "", InvalidArgument(
+			"expected the %s to be a single path segment, but got %q", what, text,
+		)
+	}
+	return EncodeSegment(text), nil
 }
 
 // URL joins baseURL and path, and appends the already encoded query, if any.

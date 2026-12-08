@@ -19,6 +19,7 @@
 package submodelops
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"net/http"
@@ -54,8 +55,15 @@ func (p Params) encode() (string, error) {
 }
 
 // ElementPath gives the path of the element at idShortPath in the submodel.
-func ElementPath(submodelPath string, idShortPath string) string {
-	return submodelPath + "/submodel-elements/" + exchange.EncodeSegment(idShortPath)
+//
+// An idShortPath of "", "." or ".." gives an error matching
+// client.ErrInvalidArgument (see exchange.PathSegment).
+func ElementPath(submodelPath string, idShortPath string) (string, error) {
+	segment, err := exchange.PathSegment("ID-short path", idShortPath)
+	if err != nil {
+		return "", err
+	}
+	return submodelPath + "/submodel-elements/" + segment, nil
 }
 
 // newRequest builds a JSON request to the path relative to the submodel, with
@@ -277,7 +285,7 @@ func ParseGetAllSubmodelElements(response *http.Response) (types.IGetSubmodelEle
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetSubmodelElementsResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetSubmodelElementsResultFromJsonable)
 }
 
 // BuildPostSubmodelElement builds the request of
@@ -336,13 +344,27 @@ func BuildGetAllSubmodelElementsValueOnly(
 
 // ParseGetAllSubmodelElementsValueOnly parses the response of
 // GetAllSubmodelElements-ValueOnly_SubmodelRepo and its variants.
+//
+// The result is accepted both as an array of single-key objects and as a
+// single object keyed by the ID-shorts (see
+// jsonbody.ElementValuePageAdapter).
 func ParseGetAllSubmodelElementsValueOnly(
 	response *http.Response,
 ) (types.IGetSubmodelElementsValueResult, error) {
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetSubmodelElementsValueResultFromJsonable)
+
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		return nil, err
+	}
+	response.Body = io.NopCloser(bytes.NewReader(body))
+
+	return jsonbody.ParseAdapted(
+		response, jsonbody.ElementValuePageAdapter(body),
+		jsonization.GetSubmodelElementsValueResultFromJsonable,
+	)
 }
 
 // BuildGetAllSubmodelElementsReference builds the request of
@@ -363,7 +385,7 @@ func ParseGetAllSubmodelElementsReference(
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetReferencesResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetReferencesResultFromJsonable)
 }
 
 // BuildGetAllSubmodelElementsPath builds the request of
@@ -382,7 +404,7 @@ func ParseGetAllSubmodelElementsPath(response *http.Response) (types.IGetPathIte
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetPathItemsResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetPathItemsResultFromJsonable)
 }
 
 // BuildGetSubmodelElementByPath builds the request of
@@ -390,8 +412,12 @@ func ParseGetAllSubmodelElementsPath(response *http.Response) (types.IGetPathIte
 func BuildGetSubmodelElementByPath(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string, params Params,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	return newRequest(
-		ctx, http.MethodGet, baseURL, ElementPath(submodelPath, idShortPath), params, nil,
+		ctx, http.MethodGet, baseURL, path, params, nil,
 	)
 }
 
@@ -410,11 +436,15 @@ func BuildPostSubmodelElementByPath(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 	submodelElement types.ISubmodelElement,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	if submodelElement == nil {
 		return nil, exchange.InvalidArgument("expected a submodel element, but got nil")
 	}
 	return newRequest(
-		ctx, http.MethodPost, baseURL, ElementPath(submodelPath, idShortPath), Params{},
+		ctx, http.MethodPost, baseURL, path, Params{},
 		submodelElement,
 	)
 }
@@ -434,11 +464,15 @@ func BuildPutSubmodelElementByPath(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 	submodelElement types.ISubmodelElement,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	if submodelElement == nil {
 		return nil, exchange.InvalidArgument("expected a submodel element, but got nil")
 	}
 	return newRequest(
-		ctx, http.MethodPut, baseURL, ElementPath(submodelPath, idShortPath), Params{},
+		ctx, http.MethodPut, baseURL, path, Params{},
 		submodelElement,
 	)
 }
@@ -460,11 +494,15 @@ func BuildPatchSubmodelElementByPath(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 	submodelElement types.ISubmodelElement, params Params,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	if submodelElement == nil {
 		return nil, exchange.InvalidArgument("expected a submodel element, but got nil")
 	}
 	return newRequest(
-		ctx, http.MethodPatch, baseURL, ElementPath(submodelPath, idShortPath), params,
+		ctx, http.MethodPatch, baseURL, path, params,
 		submodelElement,
 	)
 }
@@ -480,8 +518,12 @@ func ParsePatchSubmodelElementByPath(response *http.Response) error {
 func BuildDeleteSubmodelElementByPath(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	return newRequest(
-		ctx, http.MethodDelete, baseURL, ElementPath(submodelPath, idShortPath), Params{}, nil,
+		ctx, http.MethodDelete, baseURL, path, Params{}, nil,
 	)
 }
 
@@ -496,8 +538,12 @@ func ParseDeleteSubmodelElementByPath(response *http.Response) error {
 func BuildGetSubmodelElementByPathMetadata(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	return newRequest(
-		ctx, http.MethodGet, baseURL, ElementPath(submodelPath, idShortPath)+"/$metadata",
+		ctx, http.MethodGet, baseURL, path+"/$metadata",
 		Params{}, nil,
 	)
 }
@@ -520,6 +566,10 @@ func BuildPatchSubmodelElementByPathMetadata(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 	submodelElementMetadata types.ISubmodelElementMetadata, params Params,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	if submodelElementMetadata == nil {
 		return nil, exchange.InvalidArgument(
 			"expected the metadata of a submodel element, but got nil",
@@ -531,7 +581,7 @@ func BuildPatchSubmodelElementByPathMetadata(
 	}
 	return metadata.NewRequest(
 		ctx, http.MethodPatch,
-		exchange.URL(baseURL, ElementPath(submodelPath, idShortPath)+"/$metadata", encoded),
+		exchange.URL(baseURL, path+"/$metadata", encoded),
 		submodelElementMetadata,
 	)
 }
@@ -547,8 +597,12 @@ func ParsePatchSubmodelElementByPathMetadata(response *http.Response) error {
 func BuildGetSubmodelElementByPathValueOnly(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string, params Params,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	return newRequest(
-		ctx, http.MethodGet, baseURL, ElementPath(submodelPath, idShortPath)+"/$value",
+		ctx, http.MethodGet, baseURL, path+"/$value",
 		params, nil,
 	)
 }
@@ -569,6 +623,10 @@ func BuildPatchSubmodelElementByPathValueOnly(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 	submodelElement types.ISubmodelElement, params Params,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	if submodelElement == nil {
 		return nil, exchange.InvalidArgument("expected a submodel element, but got nil")
 	}
@@ -578,7 +636,7 @@ func BuildPatchSubmodelElementByPathValueOnly(
 	}
 	return valueonly.NewRequest(
 		ctx, http.MethodPatch,
-		exchange.URL(baseURL, ElementPath(submodelPath, idShortPath)+"/$value", encoded),
+		exchange.URL(baseURL, path+"/$value", encoded),
 		submodelElement,
 	)
 }
@@ -594,8 +652,12 @@ func ParsePatchSubmodelElementByPathValueOnly(response *http.Response) error {
 func BuildGetSubmodelElementByPathReference(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	return newRequest(
-		ctx, http.MethodGet, baseURL, ElementPath(submodelPath, idShortPath)+"/$reference",
+		ctx, http.MethodGet, baseURL, path+"/$reference",
 		Params{}, nil,
 	)
 }
@@ -614,8 +676,12 @@ func ParseGetSubmodelElementByPathReference(response *http.Response) (types.IRef
 func BuildGetSubmodelElementByPathPath(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string, params Params,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	return newRequest(
-		ctx, http.MethodGet, baseURL, ElementPath(submodelPath, idShortPath)+"/$path",
+		ctx, http.MethodGet, baseURL, path+"/$path",
 		params, nil,
 	)
 }
@@ -637,9 +703,13 @@ func ParseGetSubmodelElementByPathPath(response *http.Response) ([]string, error
 func BuildGetFileByPath(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	request, err := http.NewRequestWithContext(
 		ctx, http.MethodGet,
-		exchange.URL(baseURL, ElementPath(submodelPath, idShortPath)+"/attachment", ""),
+		exchange.URL(baseURL, path+"/attachment", ""),
 		http.NoBody,
 	)
 	if err != nil {
@@ -661,9 +731,13 @@ func BuildPutFileByPath(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 	content io.ReadSeeker, fileName *string, contentType *string,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	return multipart.NewRequest(
 		ctx, http.MethodPut,
-		exchange.URL(baseURL, ElementPath(submodelPath, idShortPath)+"/attachment", ""),
+		exchange.URL(baseURL, path+"/attachment", ""),
 		multipart.File{Content: content, FileName: fileName, ContentType: contentType},
 	)
 }
@@ -679,8 +753,12 @@ func ParsePutFileByPath(response *http.Response) error {
 func BuildDeleteFileByPath(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	return newRequest(
-		ctx, http.MethodDelete, baseURL, ElementPath(submodelPath, idShortPath)+"/attachment",
+		ctx, http.MethodDelete, baseURL, path+"/attachment",
 		Params{}, nil,
 	)
 }
@@ -697,11 +775,15 @@ func BuildInvokeOperation(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 	operationRequest types.IOperationRequest,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	if operationRequest == nil {
 		return nil, exchange.InvalidArgument("expected an operation request, but got nil")
 	}
 	return newRequest(
-		ctx, http.MethodPost, baseURL, ElementPath(submodelPath, idShortPath)+"/invoke",
+		ctx, http.MethodPost, baseURL, path+"/invoke",
 		Params{}, operationRequest,
 	)
 }
@@ -721,11 +803,15 @@ func BuildInvokeOperationValueOnly(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 	operationRequest types.IOperationRequestValueOnly,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	if operationRequest == nil {
 		return nil, exchange.InvalidArgument("expected an operation request, but got nil")
 	}
 	return newRequest(
-		ctx, http.MethodPost, baseURL, ElementPath(submodelPath, idShortPath)+"/invoke/$value",
+		ctx, http.MethodPost, baseURL, path+"/invoke/$value",
 		Params{}, operationRequest,
 	)
 }
@@ -745,11 +831,15 @@ func BuildInvokeOperationAsync(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 	operationRequest types.IOperationRequestAsync,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	if operationRequest == nil {
 		return nil, exchange.InvalidArgument("expected an operation request, but got nil")
 	}
 	return newRequest(
-		ctx, http.MethodPost, baseURL, ElementPath(submodelPath, idShortPath)+"/invoke-async",
+		ctx, http.MethodPost, baseURL, path+"/invoke-async",
 		Params{}, operationRequest,
 	)
 }
@@ -766,12 +856,16 @@ func BuildInvokeOperationAsyncValueOnly(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string,
 	operationRequest types.IOperationRequestAsyncValueOnly,
 ) (*http.Request, error) {
+	path, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return nil, err
+	}
 	if operationRequest == nil {
 		return nil, exchange.InvalidArgument("expected an operation request, but got nil")
 	}
 	return newRequest(
 		ctx, http.MethodPost, baseURL,
-		ElementPath(submodelPath, idShortPath)+"/invoke-async/$value",
+		path+"/invoke-async/$value",
 		Params{}, operationRequest,
 	)
 }
@@ -784,8 +878,18 @@ func ParseInvokeOperationAsyncValueOnly(response *http.Response) (types.IOperati
 
 // operationPath gives the path of the status or the result of an
 // asynchronous invocation.
-func operationPath(submodelPath string, idShortPath string, segment string, handleID string) string {
-	return ElementPath(submodelPath, idShortPath) + segment + invocation.EncodeHandleID(handleID)
+func operationPath(
+	submodelPath string, idShortPath string, segment string, handleID string,
+) (string, error) {
+	elementPath, err := ElementPath(submodelPath, idShortPath)
+	if err != nil {
+		return "", err
+	}
+	handle, err := invocation.EncodeHandleID(handleID)
+	if err != nil {
+		return "", err
+	}
+	return elementPath + segment + handle, nil
 }
 
 // BuildGetOperationAsyncStatus builds the request of
@@ -794,9 +898,13 @@ func operationPath(submodelPath string, idShortPath string, segment string, hand
 func BuildGetOperationAsyncStatus(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string, handleID string,
 ) (*http.Request, error) {
+	path, err := operationPath(submodelPath, idShortPath, "/operation-status/", handleID)
+	if err != nil {
+		return nil, err
+	}
 	return newRequest(
 		ctx, http.MethodGet, baseURL,
-		operationPath(submodelPath, idShortPath, "/operation-status/", handleID),
+		path,
 		Params{}, nil,
 	)
 }
@@ -818,9 +926,13 @@ func ParseGetOperationAsyncStatus(response *http.Response) (types.IBaseOperation
 func BuildGetOperationAsyncResult(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string, handleID string,
 ) (*http.Request, error) {
+	path, err := operationPath(submodelPath, idShortPath, "/operation-results/", handleID)
+	if err != nil {
+		return nil, err
+	}
 	return newRequest(
 		ctx, http.MethodGet, baseURL,
-		operationPath(submodelPath, idShortPath, "/operation-results/", handleID),
+		path,
 		Params{}, nil,
 	)
 }
@@ -839,9 +951,13 @@ func ParseGetOperationAsyncResult(response *http.Response) (types.IOperationResu
 func BuildGetOperationAsyncResultValueOnly(
 	ctx context.Context, baseURL string, submodelPath string, idShortPath string, handleID string,
 ) (*http.Request, error) {
+	path, err := operationPath(submodelPath, idShortPath, "/operation-results/", handleID)
+	if err != nil {
+		return nil, err
+	}
 	return newRequest(
 		ctx, http.MethodGet, baseURL,
-		operationPath(submodelPath, idShortPath, "/operation-results/", handleID)+"/$value",
+		path+"/$value",
 		Params{}, nil,
 	)
 }

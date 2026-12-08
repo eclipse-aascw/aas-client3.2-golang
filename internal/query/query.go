@@ -69,7 +69,15 @@ func EncodeInstance(instance types.IClass) (string, error) {
 // microseconds do not suffice.
 //
 // For example, 2026-11-02T12:30:15.250000+00:00.
+//
+// An offset with seconds, such as the local mean time of the time zones
+// before about 1900, has no form in RFC 3339, so such a time is written in
+// UTC instead.
 func FormatTime(value time.Time) string {
+	if _, seconds := value.Zone(); seconds%60 != 0 {
+		value = value.UTC()
+	}
+
 	fraction := ""
 	if nanoseconds := value.Nanosecond(); nanoseconds != 0 {
 		if nanoseconds%1000 == 0 {
@@ -79,12 +87,7 @@ func FormatTime(value time.Time) string {
 		}
 	}
 
-	offset := "-07:00"
-	if _, seconds := value.Zone(); seconds%60 != 0 {
-		offset = "-07:00:00"
-	}
-
-	return value.Format("2006-01-02T15:04:05") + fraction + value.Format(offset)
+	return value.Format("2006-01-02T15:04:05") + fraction + value.Format("-07:00")
 }
 
 // Page builds the query to page a listing.

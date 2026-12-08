@@ -5,6 +5,7 @@
 package client
 
 import (
+	"errors"
 	"fmt"
 	"iter"
 
@@ -38,6 +39,19 @@ func (e *RepeatedCursorError) Error() string {
 	)
 }
 
+// MaxEmptyPages is the number of pages in a row which give no items but
+// a cursor, after which [All] stops with [ErrTooManyEmptyPages].
+//
+// A server which keeps giving empty pages with new cursors would otherwise
+// keep the iteration going until the context ends. The limit is generous,
+// since a server which filters the items after paging them, for example by
+// the access rules, gives empty pages legitimately.
+const MaxEmptyPages = 100
+
+// ErrTooManyEmptyPages is yielded by [All] after [MaxEmptyPages] pages in a
+// row without items.
+var ErrTooManyEmptyPages = errors.New("too many empty pages in a row")
+
 // All iterates over the items of all the pages which fetch gives, starting
 // with the cursor nil, and following the cursors of the pages.
 //
@@ -47,7 +61,8 @@ func (e *RepeatedCursorError) Error() string {
 // cursor, which the specification forbids (Constraint AASa-001), since
 // passing it back would most probably restart the listing. If the server
 // gives a cursor which it has already given before, the iterator yields a
-// [*RepeatedCursorError].
+// [*RepeatedCursorError], and after [MaxEmptyPages] pages in a row without
+// items, it yields [ErrTooManyEmptyPages].
 //
 // For example:
 //
@@ -68,6 +83,7 @@ func All[T any, P Page[T]](fetch func(cursor *string) (P, error)) iter.Seq2[T, e
 		seen := make(map[string]struct{})
 
 		var cursor *string
+		emptyPages := 0
 		for {
 			page, err := fetch(cursor)
 			if err != nil {
@@ -81,6 +97,11 @@ func All[T any, P Page[T]](fetch func(cursor *string) (P, error)) iter.Seq2[T, e
 				}
 			}
 
+			emptyPages++
+			if len(page.Result()) > 0 {
+				emptyPages = 0
+			}
+
 			metadata := page.PagingMetadata()
 			if metadata == nil || metadata.Cursor() == nil || *metadata.Cursor() == "" {
 				return
@@ -92,6 +113,14 @@ func All[T any, P Page[T]](fetch func(cursor *string) (P, error)) iter.Seq2[T, e
 				return
 			}
 			seen[next] = struct{}{}
+
+			if emptyPages >= MaxEmptyPages {
+				yield(zero, fmt.Errorf(
+					"%w: %d pages without items, the last with the cursor %q",
+					ErrTooManyEmptyPages, emptyPages, next,
+				))
+				return
+			}
 
 			cursor = &next
 		}

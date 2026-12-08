@@ -75,10 +75,12 @@ func BulkGetAsyncStatus(
 }
 
 func buildBulkGetAsyncStatus(ctx context.Context, baseURL string, handleID string) (*http.Request, error) {
+	handle, err := invocation.EncodeHandleID(handleID)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewRequest(
-		ctx, http.MethodGet,
-		exchange.URL(baseURL, bulk.StatusSegment+invocation.EncodeHandleID(handleID), ""),
-		nil,
+		ctx, http.MethodGet, exchange.URL(baseURL, bulk.StatusSegment+handle, ""), nil,
 	)
 }
 

@@ -85,7 +85,7 @@ func parseGetAllAssetAdministrationShellDescriptors(response *http.Response) (ty
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetAssetAdministrationShellDescriptorsResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetAssetAdministrationShellDescriptorsResultFromJsonable)
 }
 
 // PostAssetAdministrationShellDescriptor registers an Asset Administration

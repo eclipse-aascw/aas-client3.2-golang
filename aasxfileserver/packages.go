@@ -76,7 +76,7 @@ func parseGetAllAASXPackageIDs(response *http.Response) (types.IGetPackageDescri
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetPackageDescriptionsResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetPackageDescriptionsResultFromJsonable)
 }
 
 // PostAASXPackageOptions are the optional parameters of [PostAASXPackage].

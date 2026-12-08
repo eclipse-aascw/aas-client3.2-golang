@@ -94,6 +94,112 @@ func Parse[T any](response *http.Response, fromJsonable func(jsonable any) (T, e
 	return ParseAdapted(response, nil, fromJsonable)
 }
 
+// ParsePage is [Parse] for a paged result, such as
+// jsonization.GetSubmodelsResultFromJsonable, which ignores the properties of
+// the servers with [AdaptPage].
+func ParsePage[T any](response *http.Response, fromJsonable func(jsonable any) (T, error)) (T, error) {
+	return ParseAdapted(response, AdaptPage, fromJsonable)
+}
+
+// AdaptPage removes from a parsed paged result, in place, all the properties
+// but paging_metadata and result, and all the properties of its paging
+// metadata but cursor.
+//
+// Part 2 allows the servers to add properties of their own, such as
+// totalCount in the paging metadata, but aas-core3.2 refuses every property
+// which it does not know. Everything which is not a page is left as it is, so
+// that the de-serialization reports it.
+func AdaptPage(jsonable any) error {
+	object, ok := jsonable.(map[string]any)
+	if !ok {
+		return nil
+	}
+
+	for key := range object {
+		if key != "paging_metadata" && key != "result" {
+			delete(object, key)
+		}
+	}
+
+	if pagingMetadata, ok := object["paging_metadata"].(map[string]any); ok {
+		for key := range pagingMetadata {
+			if key != "cursor" {
+				delete(pagingMetadata, key)
+			}
+		}
+	}
+	return nil
+}
+
+// ElementValuePageAdapter gives the adaptation of a parsed page of the
+// ValueOnly serializations of submodel elements, whose body is body.
+//
+// The prose of Part 2 and Eclipse BaSyx Go components give the result as an
+// array of JSON objects with a single key, the ID-short of the element,
+// which aas-core3.2 expects. The OpenAPI gives it as a single JSON object
+// keyed by the ID-shorts instead; the adaptation turns such an object into
+// the array, in the order of the keys in body, since the parsed map has lost
+// it. It also applies [AdaptPage].
+func ElementValuePageAdapter(body []byte) func(jsonable any) error {
+	return func(jsonable any) error {
+		object, ok := jsonable.(map[string]any)
+		if !ok {
+			return nil
+		}
+		_ = AdaptPage(object)
+
+		result, ok := object["result"].(map[string]any)
+		if !ok {
+			return nil
+		}
+
+		keys, err := resultKeys(body)
+		if err != nil {
+			return err
+		}
+
+		items := make([]any, 0, len(result))
+		for _, key := range keys {
+			// NOTE: The last of duplicate keys is in the map, as everywhere.
+			if value, ok := result[key]; ok {
+				items = append(items, map[string]any{key: value})
+				delete(result, key)
+			}
+		}
+		object["result"] = items
+		return nil
+	}
+}
+
+// resultKeys gives the keys of the JSON object at "result" of the JSON object
+// in body, in their order.
+func resultKeys(body []byte) ([]string, error) {
+	var page map[string]json.RawMessage
+	if err := json.Unmarshal(body, &page); err != nil {
+		return nil, err
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(page["result"]))
+	if _, err := decoder.Token(); err != nil {
+		return nil, err
+	}
+
+	var keys []string
+	for decoder.More() {
+		key, err := decoder.Token()
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, key.(string))
+
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return nil, err
+		}
+	}
+	return keys, nil
+}
+
 // ParseAdapted is [Parse] which adapts the freshly parsed JSON in place with
 // adapt, if not nil, before the de-serialization.
 func ParseAdapted[T any](
@@ -216,7 +322,8 @@ func PathsFromJsonable(jsonable any) ([]string, error) {
 	return stringsFrom(items, "path")
 }
 
-// IDsFromJsonable parses a page of identifiers.
+// IDsFromJsonable parses a page of identifiers; parse it with [ParsePage],
+// which drops the properties of the servers.
 //
 // aas-core3.2 does not formalize the pages of bare identifiers, which the
 // queries with "$select": "id" and the Discovery API give, so we parse them
@@ -225,12 +332,6 @@ func IDsFromJsonable(jsonable any) (*client.IDsResult, error) {
 	object, ok := jsonable.(map[string]any)
 	if !ok {
 		return nil, fmt.Errorf("expected a JSON object as the page, but got %T", jsonable)
-	}
-
-	for key := range object {
-		if key != "paging_metadata" && key != "result" {
-			return nil, fmt.Errorf("unexpected property: %s", key)
-		}
 	}
 
 	pagingJsonable, ok := object["paging_metadata"]
