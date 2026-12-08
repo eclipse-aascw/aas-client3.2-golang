@@ -28,4 +28,4 @@ services:
       - "endpoints[0].sslEnabled=false"
       - "endpoints[0].port=8080"
     ports:
-      - "${FAAAST_PORT:-5020}:8080"
+      - "127.0.0.1:${FAAAST_PORT:-5020}:8080"

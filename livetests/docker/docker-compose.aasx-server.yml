@@ -36,4 +36,4 @@ services:
     tmpfs:
       - /AasxServerBlazor/aasxs
     ports:
-      - "${AASX_SERVER_PORT:-5030}:5001"
+      - "127.0.0.1:${AASX_SERVER_PORT:-5030}:5001"

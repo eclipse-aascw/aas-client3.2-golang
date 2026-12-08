@@ -482,7 +482,7 @@ func (g *generator) body(name string, call string, onlyError bool, valueType str
 func (g *generator) render(dir string) ([]byte, error) {
 	var out bytes.Buffer
 	out.WriteString(header)
-	out.WriteString(wrap(g.packageDoc(dir)))
+	out.WriteString(wrap(g.packageDoc()))
 	fmt.Fprintf(&out, "package %s\n\n", g.pkg)
 
 	code := g.decls.String()
@@ -530,7 +530,7 @@ func (g *generator) render(dir string) ([]byte, error) {
 
 // packageDoc gives the doc comment of the package, from the first sentence of
 // the one of the client.
-func (g *generator) packageDoc(dir string) string {
+func (g *generator) packageDoc() string {
 	first := fmt.Sprintf("Package %s tests the operations of the package %s of the client.", g.pkg, g.pkg)
 	if len(g.packages) > 0 {
 		text := strings.Join(strings.Fields(g.packages[0]), " ")

@@ -8,17 +8,46 @@ SPDX-License-Identifier: MIT
 
 ## Unreleased
 
+### Client
+
 * Implement all the operations of the HTTP/REST API V3.2, one function per
   operation, in one package per API
+
+### Testing Client
+
 * Add the testing client (`testingclient`), which checks the responses of a
   server against the specification
+* Add the routes to a submodel (`testingclient/routes`), which the testing
+  client checks
+* Add the sequential testing client (`testingclient/sequential`), which also
+  checks the effect of every call on the state of the server, and its
+  variant `testingclient/sequential/interrupted`, which drops the connection
+  in the middle of a request
+* Add the concurrent testing client (`testingclient/concurrent`), which
+  records the reads and the writes in a history and checks the reads against
+  the writes
+
+### Documentation
+
+* Add the design of the client ([docs/design.md](docs/design.md))
+* Add `Example…` functions to the API packages, `client`, `profiles` and
+  `testingclient`, which run against a fake server; the example of the README
+  is one of them
+* Add [docs/getting-started.md](docs/getting-started.md)
+* Add README.md, SECURITY.md, NOTICE.md, CONTRIBUTING.md and
+  CODE_OF_CONDUCT.md
+
+### Tests and Tooling
+
 * Add the conformance check of the functions against the OpenAPI, the
   profiles of the service specifications and the list of the operations
   ([docs/operations.md](docs/operations.md))
+* Add the live tests (`livetests`) against Eclipse BaSyx Go, FA³ST Service
+  and the Eclipse AASX Server in Docker, and their runner
+  (`go run ./internal/livetests/runner`); the servers listen on localhost
+  only
 * Add the CI workflow (formatting, vet, generated files, tests, govulncheck
   and the JSON copies of the OpenAPI)
-* Add the design of the client ([docs/design.md](docs/design.md))
-* Add README.md, SECURITY.md, NOTICE.md, CONTRIBUTING.md and
-  CODE_OF_CONDUCT.md
+* Add golangci-lint to CI, with the configuration in `.golangci.yml`
 * Add REUSE-compliant copyright and license headers, the REUSE check and
   Dependabot

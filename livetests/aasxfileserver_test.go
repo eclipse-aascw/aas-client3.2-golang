@@ -211,22 +211,9 @@ func TestAasxAsync_Upload(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	deadline := time.Now().Add(30 * time.Second)
-	var status types.IBaseOperationResult
-	for {
-		status, err = aasxfileserver.GetAASXAsyncStatus(t.Context(), c.server, handle.HandleID())
-		if err != nil {
-			t.Fatal(err)
-		}
-		state := status.ExecutionState()
-		if state != types.ExecutionStateInitiated && state != types.ExecutionStateRunning {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("The upload did not finish")
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	status := waitUntilFinished(t, "The upload", 30*time.Second, func() (types.IBaseOperationResult, error) {
+		return aasxfileserver.GetAASXAsyncStatus(t.Context(), c.server, handle.HandleID())
+	})
 
 	if status.ExecutionState() != types.ExecutionStateCompleted {
 		t.Fatalf("Expected the status Completed, got %v", status.ExecutionState())

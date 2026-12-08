@@ -31,6 +31,8 @@ operation. The package `testingclient` mirrors the client and checks the
 responses of a server against the specification, for testing servers; its
 variants `testingclient/sequential` and `testingclient/concurrent` also
 check the effects of the calls on the state of the server.
+[docs/getting-started.md](docs/getting-started.md) walks through the common
+tasks.
 
 ## Appetizer
 

@@ -104,7 +104,7 @@ func (c *smRegCase) listOurs(options submodelregistry.GetAllSubmodelDescriptorsO
 func TestSubmodelRegistryDescriptors_RoundTrip(t *testing.T) {
 	c := smRegSetUp(t)
 	submodelIdentifier := uniqueIdentifier("sm")
-	descriptor := submodelDescriptor(submodelIdentifier, new(aasRegUniqueIDShort()))
+	descriptor := submodelDescriptor(submodelIdentifier, new(uniqueIDShort("desc")))
 	descriptor.SetSemanticID(types.NewReference(
 		types.ReferenceTypesExternalReference,
 		[]types.IKey{types.NewKey(
@@ -231,7 +231,7 @@ func TestSubmodelRegistryDescriptors_FilterByCreatedFrom(t *testing.T) {
 func smRegQuerySetUp(t *testing.T) (*smRegCase, string, *types.LogicalExpression) {
 	t.Helper()
 	c := smRegSetUp(t)
-	idShort := aasRegUniqueIDShort()
+	idShort := uniqueIDShort("desc")
 	condition := types.NewLogicalExpressionFromEqualComparison(types.NewEqualComparison(
 		aascommon.Tuple2[*types.Value, *types.Value]{
 			Item1: types.NewValueFromFieldOperand(types.NewFieldOperand("$smdesc#idShort")),
@@ -249,7 +249,7 @@ func (c *smRegCase) postWithIDShort(idShort string) types.ISubmodelDescriptor {
 func TestSubmodelRegistryQuery_QueryByIDShort(t *testing.T) {
 	c, idShort, condition := smRegQuerySetUp(t)
 	descriptor := c.postWithIDShort(idShort)
-	c.postWithIDShort(aasRegUniqueIDShort())
+	c.postWithIDShort(uniqueIDShort("desc"))
 
 	page, err := submodelregistry.QuerySubmodelDescriptors(c.ctx, c.server, types.NewQuery(condition), nil)
 	if err != nil {

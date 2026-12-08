@@ -10,7 +10,6 @@ package livetests
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,9 +17,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"reflect"
-	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -28,7 +24,6 @@ import (
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
 	"github.com/eclipse-aascw/aas-client3.2-golang/submodelrepository"
 	aascommon "github.com/eclipse-aascw/aas-core3.2-golang/common"
-	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/stringification"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
@@ -50,24 +45,6 @@ func aasRepoSubmodelReference(submodelIdentifier string) types.IReference {
 		types.ReferenceTypesModelReference,
 		[]types.IKey{types.NewKey(types.KeyTypesSubmodel, submodelIdentifier)},
 	)
-}
-
-func aasRepoUniqueIDShort() string {
-	// NOTE (mristin):
-	// An ID-short must start with a letter, and contain only letters, digits and
-	// underscores.
-	return "shell_" + strings.ReplaceAll(newUUID(), "-", "")
-}
-
-// aasRepoJsonable serializes instance to JSON-able, failing the test on an
-// error.
-func aasRepoJsonable(t testing.TB, instance types.IClass) map[string]any {
-	t.Helper()
-	jsonable, err := jsonization.ToJsonable(instance)
-	if err != nil {
-		t.Fatalf("Failed to serialize %T: %v", instance, err)
-	}
-	return jsonable
 }
 
 // aasRepoDeleteIfExists deletes the shell, ignoring that it is gone already.
@@ -108,61 +85,19 @@ func aasRepoShellIDs(shells []types.IAssetAdministrationShell) []string {
 	return result
 }
 
-// aasRepoCollect gathers all the items of the pages, failing the test on an
-// error.
-func aasRepoCollect[T any](t testing.TB, items func(yield func(T, error) bool)) []T {
-	t.Helper()
-	result := []T{}
-	for item, err := range items {
-		if err != nil {
-			t.Fatalf("Failed to get a page: %v", err)
-		}
-		result = append(result, item)
-	}
-	return result
-}
-
-// aasRepoSorted gives a sorted copy of values.
-func aasRepoSorted(values []string) []string {
-	result := slices.Clone(values)
-	slices.Sort(result)
-	return result
-}
-
-func aasRepoAssertEqual(t testing.TB, expected, got any) {
-	t.Helper()
-	if !reflect.DeepEqual(expected, got) {
-		t.Fatalf("Expected %#v, got %#v", expected, got)
-	}
-}
-
-func aasRepoAssertIs(t testing.TB, err, target error) {
-	t.Helper()
-	if !errors.Is(err, target) {
-		t.Fatalf("Expected an error matching %v, got %v", target, err)
-	}
-}
-
-func aasRepoMust(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestAasRepository_RoundTrip(t *testing.T) {
 	server := serverFromEnvironment(t, aasRepositoryURLVariable)
 	aasIdentifier := uniqueIdentifier("aas")
-	shell := aasRepoShell(aasIdentifier, new(aasRepoUniqueIDShort()), nil)
+	shell := aasRepoShell(aasIdentifier, new(uniqueIDShort("shell")), nil)
 
 	aasRepoPost(t, server, shell)
 
 	got, err := aasrepository.GetAssetAdministrationShellByID(t.Context(), server, aasIdentifier)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, aasRepoJsonable(t, shell), aasRepoJsonable(t, got))
+	must(t, err)
+	assertEqual(t, toJsonable(t, shell), toJsonable(t, got))
 
 	_, err = aasrepository.GetAssetAdministrationShellByIDReference(t.Context(), server, aasIdentifier)
-	aasRepoMust(t, err)
+	must(t, err)
 }
 
 func TestAasRepository_PutCreatesAndThenUpdates(t *testing.T) {
@@ -172,20 +107,20 @@ func TestAasRepository_PutCreatesAndThenUpdates(t *testing.T) {
 
 	recording, recorder := recordStatuses(server)
 
-	aasRepoMust(t, aasrepository.PutAssetAdministrationShellByID(
+	must(t, aasrepository.PutAssetAdministrationShellByID(
 		t.Context(), recording, aasIdentifier, aasRepoShell(aasIdentifier, nil, nil),
 	))
-	aasRepoAssertEqual(t, http.StatusCreated, recorder.lastStatus())
+	assertEqual(t, http.StatusCreated, recorder.lastStatus())
 
-	updatedShell := aasRepoShell(aasIdentifier, new(aasRepoUniqueIDShort()), nil)
-	aasRepoMust(t, aasrepository.PutAssetAdministrationShellByID(
+	updatedShell := aasRepoShell(aasIdentifier, new(uniqueIDShort("shell")), nil)
+	must(t, aasrepository.PutAssetAdministrationShellByID(
 		t.Context(), recording, aasIdentifier, updatedShell,
 	))
-	aasRepoAssertEqual(t, http.StatusNoContent, recorder.lastStatus())
+	assertEqual(t, http.StatusNoContent, recorder.lastStatus())
 
 	got, err := aasrepository.GetAssetAdministrationShellByID(t.Context(), server, aasIdentifier)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, *updatedShell.IDShort(), *got.IDShort())
+	must(t, err)
+	assertEqual(t, *updatedShell.IDShort(), *got.IDShort())
 }
 
 func TestAasRepository_PostExistingShellConflicts(t *testing.T) {
@@ -196,7 +131,7 @@ func TestAasRepository_PostExistingShellConflicts(t *testing.T) {
 	_, err := aasrepository.PostAssetAdministrationShell(
 		t.Context(), server, aasRepoShell(aasIdentifier, nil, nil),
 	)
-	aasRepoAssertIs(t, err, client.ErrConflict)
+	assertIs(t, err, client.ErrConflict)
 }
 
 func TestAasRepository_Delete(t *testing.T) {
@@ -205,12 +140,12 @@ func TestAasRepository_Delete(t *testing.T) {
 	_, err := aasrepository.PostAssetAdministrationShell(
 		t.Context(), server, aasRepoShell(aasIdentifier, nil, nil),
 	)
-	aasRepoMust(t, err)
+	must(t, err)
 
-	aasRepoMust(t, aasrepository.DeleteAssetAdministrationShellByID(t.Context(), server, aasIdentifier))
+	must(t, aasrepository.DeleteAssetAdministrationShellByID(t.Context(), server, aasIdentifier))
 
 	_, err = aasrepository.GetAssetAdministrationShellByID(t.Context(), server, aasIdentifier)
-	aasRepoAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestAasRepository_MissingShellIsNotFoundWithAResult(t *testing.T) {
@@ -218,7 +153,7 @@ func TestAasRepository_MissingShellIsNotFoundWithAResult(t *testing.T) {
 	aasIdentifier := uniqueIdentifier("aas")
 
 	_, err := aasrepository.GetAssetAdministrationShellByID(t.Context(), server, aasIdentifier)
-	aasRepoAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 
 	// NOTE (mristin):
 	// The specification defines the body of the error responses as a Result.
@@ -227,7 +162,7 @@ func TestAasRepository_MissingShellIsNotFoundWithAResult(t *testing.T) {
 		t.Fatalf("Expected a Result in the body, but got: %v", err)
 	}
 
-	aasRepoAssertIs(
+	assertIs(
 		t,
 		aasrepository.DeleteAssetAdministrationShellByID(t.Context(), server, aasIdentifier),
 		client.ErrNotFound,
@@ -245,11 +180,11 @@ func aasRepoPutAndGetAssetInformation(
 	shell.SetAssetInformation(initial)
 	aasRepoPost(t, server, shell)
 
-	aasRepoMust(t, aasrepository.PutAssetInformation(t.Context(), server, aasIdentifier, replacement))
+	must(t, aasrepository.PutAssetInformation(t.Context(), server, aasIdentifier, replacement))
 
 	got, err := aasrepository.GetAssetInformation(t.Context(), server, aasIdentifier)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, aasRepoJsonable(t, replacement), aasRepoJsonable(t, got))
+	must(t, err)
+	assertEqual(t, toJsonable(t, replacement), toJsonable(t, got))
 }
 
 func aasRepoAssetInformation(kind types.AssetKind, globalAssetID string) *types.AssetInformation {
@@ -310,11 +245,11 @@ func TestAasRepository_SubmodelReferences(t *testing.T) {
 		_, err := aasrepository.PostSubmodelReference(
 			t.Context(), server, aasIdentifier, aasRepoSubmodelReference(submodelIdentifier),
 		)
-		aasRepoMust(t, err)
+		must(t, err)
 	}
 
 	listed := func() []string {
-		return aasRepoKeyValues(aasRepoCollect(t, client.All(
+		return aasRepoKeyValues(collect(t, client.All(
 			func(cursor *string) (types.IGetReferencesResult, error) {
 				return aasrepository.GetAllSubmodelReferences(
 					t.Context(), server, aasIdentifier,
@@ -324,14 +259,14 @@ func TestAasRepository_SubmodelReferences(t *testing.T) {
 		)))
 	}
 
-	aasRepoAssertEqual(t, submodelIdentifiers, listed())
+	assertEqual(t, submodelIdentifiers, listed())
 
-	aasRepoMust(t, aasrepository.DeleteSubmodelReference(
+	must(t, aasrepository.DeleteSubmodelReference(
 		t.Context(), server, aasIdentifier, submodelIdentifiers[1],
 	))
-	aasRepoAssertEqual(t, []string{submodelIdentifiers[0], submodelIdentifiers[2]}, listed())
+	assertEqual(t, []string{submodelIdentifiers[0], submodelIdentifiers[2]}, listed())
 
-	aasRepoAssertIs(
+	assertIs(
 		t,
 		aasrepository.DeleteSubmodelReference(t.Context(), server, aasIdentifier, submodelIdentifiers[1]),
 		client.ErrNotFound,
@@ -340,15 +275,14 @@ func TestAasRepository_SubmodelReferences(t *testing.T) {
 
 func TestAasRepository_PaginationWithIDShort(t *testing.T) {
 	server := serverFromEnvironment(t, aasRepositoryURLVariable)
-	idShort := aasRepoUniqueIDShort()
-	aasIdentifiers := aasRepoSorted([]string{
-		uniqueIdentifier("aas"), uniqueIdentifier("aas"), uniqueIdentifier("aas"),
-	})
+	idShort := uniqueIDShort("shell")
+	aasIdentifiers := sorted(
+		uniqueIdentifier("aas"), uniqueIdentifier("aas"), uniqueIdentifier("aas"))
 	for _, aasIdentifier := range aasIdentifiers {
 		aasRepoPost(t, server, aasRepoShell(aasIdentifier, &idShort, nil))
 	}
 
-	got := aasRepoShellIDs(aasRepoCollect(t, client.All(
+	got := aasRepoShellIDs(collect(t, client.All(
 		func(cursor *string) (types.IGetAssetAdministrationShellsResult, error) {
 			return aasrepository.GetAllAssetAdministrationShells(
 				t.Context(), server,
@@ -358,9 +292,9 @@ func TestAasRepository_PaginationWithIDShort(t *testing.T) {
 			)
 		},
 	)))
-	aasRepoAssertEqual(t, aasIdentifiers, aasRepoSorted(got))
+	assertEqual(t, aasIdentifiers, sorted(got...))
 
-	references := aasRepoKeyValues(aasRepoCollect(t, client.All(
+	references := aasRepoKeyValues(collect(t, client.All(
 		func(cursor *string) (types.IGetReferencesResult, error) {
 			return aasrepository.GetAllAssetAdministrationShellsReference(
 				t.Context(), server,
@@ -370,7 +304,7 @@ func TestAasRepository_PaginationWithIDShort(t *testing.T) {
 			)
 		},
 	)))
-	aasRepoAssertEqual(t, aasIdentifiers, aasRepoSorted(references))
+	assertEqual(t, aasIdentifiers, sorted(references...))
 }
 
 func TestAasRepository_FilterByAssetIDs(t *testing.T) {
@@ -386,8 +320,8 @@ func TestAasRepository_FilterByAssetIDs(t *testing.T) {
 			AssetIDs: []types.ISpecificAssetID{assetID},
 		},
 	)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, []string{aasIdentifier}, aasRepoShellIDs(page.Result()))
+	must(t, err)
+	assertEqual(t, []string{aasIdentifier}, aasRepoShellIDs(page.Result()))
 }
 
 // aasRepoPostWithCreatedAt creates a shell whose administrative information
@@ -409,58 +343,54 @@ func aasRepoPostWithCreatedAt(t testing.TB, server client.Server, idShort string
 	return aasIdentifier
 }
 
-func aasRepoUTC(year int, month time.Month) *time.Time {
-	return new(time.Date(year, month, 1, 0, 0, 0, 0, time.UTC))
-}
-
 func TestAasRepository_FilterByCreatedFrom(t *testing.T) {
 	sinceVersion(t, 3, 2, "The filter createdFrom of the shells")
 	server := serverFromEnvironment(t, aasRepositoryURLVariable)
-	idShort := aasRepoUniqueIDShort()
+	idShort := uniqueIDShort("shell")
 	aasIdentifier := aasRepoPostWithCreatedAt(t, server, idShort)
 
 	past, err := aasrepository.GetAllAssetAdministrationShells(
 		t.Context(), server,
 		&aasrepository.GetAllAssetAdministrationShellsOptions{
-			IDShort: &idShort, CreatedFrom: aasRepoUTC(2000, 1),
+			IDShort: &idShort, CreatedFrom: utc(2000, 1),
 		},
 	)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, []string{aasIdentifier}, aasRepoShellIDs(past.Result()))
+	must(t, err)
+	assertEqual(t, []string{aasIdentifier}, aasRepoShellIDs(past.Result()))
 
 	future, err := aasrepository.GetAllAssetAdministrationShells(
 		t.Context(), server,
 		&aasrepository.GetAllAssetAdministrationShellsOptions{
-			IDShort: &idShort, CreatedFrom: aasRepoUTC(2100, 1),
+			IDShort: &idShort, CreatedFrom: utc(2100, 1),
 		},
 	)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, []string{}, aasRepoShellIDs(future.Result()))
+	must(t, err)
+	assertEqual(t, []string{}, aasRepoShellIDs(future.Result()))
 }
 
 func TestAasRepository_FilterReferencesByCreatedFrom(t *testing.T) {
 	sinceVersion(t, 3, 2, "The filter createdFrom of the references to the shells")
 	server := serverFromEnvironment(t, aasRepositoryURLVariable)
-	idShort := aasRepoUniqueIDShort()
+	idShort := uniqueIDShort("shell")
 	aasIdentifier := aasRepoPostWithCreatedAt(t, server, idShort)
 
 	past, err := aasrepository.GetAllAssetAdministrationShellsReference(
 		t.Context(), server,
 		&aasrepository.GetAllAssetAdministrationShellsReferenceOptions{
-			IDShort: &idShort, CreatedFrom: aasRepoUTC(2000, 1),
+			IDShort: &idShort, CreatedFrom: utc(2000, 1),
 		},
 	)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, []string{aasIdentifier}, aasRepoKeyValues(past.Result()))
+	must(t, err)
+	assertEqual(t, []string{aasIdentifier}, aasRepoKeyValues(past.Result()))
 
 	future, err := aasrepository.GetAllAssetAdministrationShellsReference(
 		t.Context(), server,
 		&aasrepository.GetAllAssetAdministrationShellsReferenceOptions{
-			IDShort: &idShort, CreatedFrom: aasRepoUTC(2100, 1),
+			IDShort: &idShort, CreatedFrom: utc(2100, 1),
 		},
 	)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, []string{}, aasRepoKeyValues(future.Result()))
+	must(t, err)
+	assertEqual(t, []string{}, aasRepoKeyValues(future.Result()))
 }
 
 // aasRepoThumbnailSetUp creates a shell for a test of the thumbnail.
@@ -476,14 +406,14 @@ func aasRepoReadAll(t testing.TB, download *client.Download) []byte {
 	t.Helper()
 	defer func() { _ = download.Close() }()
 	content, err := io.ReadAll(download)
-	aasRepoMust(t, err)
+	must(t, err)
 	return content
 }
 
 func aasRepoDownloadThumbnail(t testing.TB, server client.Server, aasIdentifier string) []byte {
 	t.Helper()
 	download, err := aasrepository.GetThumbnail(t.Context(), server, aasIdentifier)
-	aasRepoMust(t, err)
+	must(t, err)
 	return aasRepoReadAll(t, download)
 }
 
@@ -492,7 +422,7 @@ func aasRepoPutThumbnail(
 	fileName *string,
 ) {
 	t.Helper()
-	aasRepoMust(t, aasrepository.PutThumbnail(
+	must(t, aasrepository.PutThumbnail(
 		t.Context(), server, aasIdentifier, content,
 		&aasrepository.PutThumbnailOptions{FileName: fileName, ContentType: new("image/png")},
 	))
@@ -504,13 +434,13 @@ func TestAasThumbnail_RoundTrip(t *testing.T) {
 	aasRepoPutThumbnail(t, server, aasIdentifier, bytes.NewReader(content), new("thumbnail.png"))
 
 	download, err := aasrepository.GetThumbnail(t.Context(), server, aasIdentifier)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, "image/png", download.ContentType)
-	aasRepoAssertEqual(t, "thumbnail.png", download.FileName)
-	aasRepoAssertEqual(t, content, aasRepoReadAll(t, download))
+	must(t, err)
+	assertEqual(t, "image/png", download.ContentType)
+	assertEqual(t, "thumbnail.png", download.FileName)
+	assertEqual(t, content, aasRepoReadAll(t, download))
 
 	assetInformation, err := aasrepository.GetAssetInformation(t.Context(), server, aasIdentifier)
-	aasRepoMust(t, err)
+	must(t, err)
 	if assetInformation.DefaultThumbnail() == nil {
 		t.Fatal("Expected a default thumbnail in the asset information")
 	}
@@ -527,21 +457,21 @@ func TestAasThumbnail_LargerThanAChunkFromAFile(t *testing.T) {
 	}(), 1024)
 
 	path := filepath.Join(t.TempDir(), "large.png")
-	aasRepoMust(t, os.WriteFile(path, content, 0o600))
+	must(t, os.WriteFile(path, content, 0o600))
 	file, err := os.Open(path)
-	aasRepoMust(t, err)
+	must(t, err)
 	defer func() { _ = file.Close() }()
 
 	aasRepoPutThumbnail(t, server, aasIdentifier, file, new("large.png"))
 
-	aasRepoAssertEqual(t, content, aasRepoDownloadThumbnail(t, server, aasIdentifier))
+	assertEqual(t, content, aasRepoDownloadThumbnail(t, server, aasIdentifier))
 }
 
 func TestAasThumbnail_Replace(t *testing.T) {
 	server, aasIdentifier := aasRepoThumbnailSetUp(t)
 	for _, content := range [][]byte{[]byte("first"), []byte("second")} {
 		aasRepoPutThumbnail(t, server, aasIdentifier, bytes.NewReader(content), new("thumbnail.png"))
-		aasRepoAssertEqual(t, content, aasRepoDownloadThumbnail(t, server, aasIdentifier))
+		assertEqual(t, content, aasRepoDownloadThumbnail(t, server, aasIdentifier))
 	}
 }
 
@@ -550,64 +480,36 @@ func TestAasThumbnail_NonASCIIFileName(t *testing.T) {
 	aasRepoPutThumbnail(t, server, aasIdentifier, bytes.NewReader([]byte("x")), new("vorschau-größe.png"))
 
 	download, err := aasrepository.GetThumbnail(t.Context(), server, aasIdentifier)
-	aasRepoMust(t, err)
+	must(t, err)
 	defer func() { _ = download.Close() }()
-	aasRepoAssertEqual(t, "vorschau-größe.png", download.FileName)
+	assertEqual(t, "vorschau-größe.png", download.FileName)
 }
 
 func TestAasThumbnail_Delete(t *testing.T) {
 	server, aasIdentifier := aasRepoThumbnailSetUp(t)
 	aasRepoPutThumbnail(t, server, aasIdentifier, bytes.NewReader([]byte("x")), new("thumbnail.png"))
-	aasRepoMust(t, aasrepository.DeleteThumbnail(t.Context(), server, aasIdentifier))
+	must(t, aasrepository.DeleteThumbnail(t.Context(), server, aasIdentifier))
 
 	_, err := aasrepository.GetThumbnail(t.Context(), server, aasIdentifier)
-	aasRepoAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestAasThumbnail_GetWithoutAThumbnail(t *testing.T) {
 	server, aasIdentifier := aasRepoThumbnailSetUp(t)
 	_, err := aasrepository.GetThumbnail(t.Context(), server, aasIdentifier)
-	aasRepoAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestAasThumbnail_GetOfAnUnknownShell(t *testing.T) {
 	server, _ := aasRepoThumbnailSetUp(t)
 	_, err := aasrepository.GetThumbnail(t.Context(), server, uniqueIdentifier("aas"))
-	aasRepoAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestAasThumbnail_UploadWithoutAFileName(t *testing.T) {
 	server, aasIdentifier := aasRepoThumbnailSetUp(t)
 	aasRepoPutThumbnail(t, server, aasIdentifier, bytes.NewReader([]byte("x")), nil)
-	aasRepoAssertEqual(t, []byte("x"), aasRepoDownloadThumbnail(t, server, aasIdentifier))
-}
-
-// aasRepoPayloadOf decodes the payload of jws without verifying the signature.
-func aasRepoPayloadOf(t testing.TB, jws string) any {
-	t.Helper()
-	segments := strings.Split(jws, ".")
-	if len(segments) != 3 {
-		t.Fatalf("Expected a JWS in the compact serialization, got %q", jws)
-	}
-	data, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(segments[1], "="))
-	aasRepoMust(t, err)
-	var payload any
-	aasRepoMust(t, json.Unmarshal(data, &payload))
-	return payload
-}
-
-// aasRepoNowBetweenChanges gives the current time, with a margin to the
-// changes before and after it.
-//
-// NOTE (mristin):
-// We compare the time of the test machine with the times which the server
-// records, so the clocks must agree within the margin. That holds for the
-// servers in Docker on the same machine.
-func aasRepoNowBetweenChanges() time.Time {
-	time.Sleep(500 * time.Millisecond)
-	now := time.Now().UTC()
-	time.Sleep(500 * time.Millisecond)
-	return now
+	assertEqual(t, []byte("x"), aasRepoDownloadThumbnail(t, server, aasIdentifier))
 }
 
 // aasRepoHistorySetUp prepares a shell with the ID-short "first", not posted
@@ -637,7 +539,7 @@ func aasRepoAssertIDShortAt(
 ) {
 	t.Helper()
 	idShort, err := aasRepoIDShortAt(t, server, aasIdentifier, date)
-	aasRepoMust(t, err)
+	must(t, err)
 	if idShort == nil || *idShort != expected {
 		t.Fatalf("Expected the ID-short %q, got %v", expected, idShort)
 	}
@@ -646,11 +548,11 @@ func aasRepoAssertIDShortAt(
 func TestAasHistoryAndSigned_VersionsByDate(t *testing.T) {
 	server, shell := aasRepoHistorySetUp(t)
 	aasRepoPost(t, server, shell)
-	first := aasRepoNowBetweenChanges()
+	first := nowBetweenChanges()
 
 	shell.SetIDShort(new("second"))
-	aasRepoMust(t, aasrepository.PutAssetAdministrationShellByID(t.Context(), server, shell.ID(), shell))
-	second := aasRepoNowBetweenChanges()
+	must(t, aasrepository.PutAssetAdministrationShellByID(t.Context(), server, shell.ID(), shell))
+	second := nowBetweenChanges()
 
 	aasRepoAssertIDShortAt(t, server, shell.ID(), &first, "first")
 	aasRepoAssertIDShortAt(t, server, shell.ID(), &second, "second")
@@ -659,14 +561,14 @@ func TestAasHistoryAndSigned_VersionsByDate(t *testing.T) {
 func TestAasHistoryAndSigned_VersionAfterTheDeletion(t *testing.T) {
 	server, shell := aasRepoHistorySetUp(t)
 	aasRepoPost(t, server, shell)
-	first := aasRepoNowBetweenChanges()
+	first := nowBetweenChanges()
 
-	aasRepoMust(t, aasrepository.DeleteAssetAdministrationShellByID(t.Context(), server, shell.ID()))
-	after := aasRepoNowBetweenChanges()
+	must(t, aasrepository.DeleteAssetAdministrationShellByID(t.Context(), server, shell.ID()))
+	after := nowBetweenChanges()
 
 	aasRepoAssertIDShortAt(t, server, shell.ID(), &first, "first")
 	_, err := aasRepoIDShortAt(t, server, shell.ID(), &after)
-	aasRepoAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestAasHistoryAndSigned_LatestVersionWithoutADate(t *testing.T) {
@@ -679,13 +581,13 @@ func TestAasHistoryAndSigned_Signed(t *testing.T) {
 	server, shell := aasRepoHistorySetUp(t)
 	aasRepoPost(t, server, shell)
 	jws, err := aasrepository.GetAssetAdministrationShellByIDSigned(t.Context(), server, shell.ID())
-	aasRepoMust(t, err)
+	must(t, err)
 
-	expected, err := json.Marshal(aasRepoJsonable(t, shell))
-	aasRepoMust(t, err)
+	expected, err := json.Marshal(toJsonable(t, shell))
+	must(t, err)
 	var expectedPayload any
-	aasRepoMust(t, json.Unmarshal(expected, &expectedPayload))
-	aasRepoAssertEqual(t, expectedPayload, aasRepoPayloadOf(t, jws))
+	must(t, json.Unmarshal(expected, &expectedPayload))
+	assertEqual(t, expectedPayload, payloadOf(t, jws))
 }
 
 func TestAasHistoryAndSigned_SignedOfAnUnknownShell(t *testing.T) {
@@ -693,7 +595,7 @@ func TestAasHistoryAndSigned_SignedOfAnUnknownShell(t *testing.T) {
 	_, err := aasrepository.GetAssetAdministrationShellByIDSigned(
 		t.Context(), server, uniqueIdentifier("aas"),
 	)
-	aasRepoAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 // NOTE (mristin):
@@ -718,7 +620,7 @@ func aasRepoPostChanged(t testing.TB, server client.Server, idShort, updatedAt s
 
 func aasRepoRecentChangesSetUp(t *testing.T) (client.Server, string) {
 	sinceVersion(t, 3, 2, "$recent-changes of the shells")
-	return serverFromEnvironment(t, aasRepositoryURLVariable), aasRepoUniqueIDShort()
+	return serverFromEnvironment(t, aasRepositoryURLVariable), uniqueIDShort("shell")
 }
 
 func aasRepoChangedIdentifiers(
@@ -731,12 +633,12 @@ func aasRepoChangedIdentifiers(
 			IDShort: &idShort, CreatedFrom: createdFrom, UpdatedFrom: updatedFrom,
 		},
 	)
-	aasRepoMust(t, err)
+	must(t, err)
 	result := []string{}
 	for _, change := range page.Result() {
 		result = append(result, change.ID())
 	}
-	return aasRepoSorted(result)
+	return sorted(result...)
 }
 
 func TestAasRecentChanges_ChangeGivesTheAsset(t *testing.T) {
@@ -747,12 +649,12 @@ func TestAasRecentChanges_ChangeGivesTheAsset(t *testing.T) {
 		t.Context(), server,
 		&aasrepository.GetAllAssetAdministrationShellsRecentChangesOptions{IDShort: &idShort},
 	)
-	aasRepoMust(t, err)
+	must(t, err)
 	if len(page.Result()) != 1 {
 		t.Fatalf("Expected exactly one change, got %d", len(page.Result()))
 	}
 	change := page.Result()[0]
-	aasRepoAssertEqual(t, aasIdentifier, change.ID())
+	assertEqual(t, aasIdentifier, change.ID())
 	if change.GlobalAssetID() == nil {
 		t.Fatal("Expected the global asset ID in the change")
 	}
@@ -763,31 +665,30 @@ func TestAasRecentChanges_FilterByDates(t *testing.T) {
 	unchanged := aasRepoPostChanged(t, server, idShort, "2026-01-01T00:00:00Z")
 	updated := aasRepoPostChanged(t, server, idShort, "2026-06-01T00:00:00Z")
 
-	aasRepoAssertEqual(
-		t, aasRepoSorted([]string{unchanged, updated}),
-		aasRepoChangedIdentifiers(t, server, idShort, aasRepoUTC(2000, 1), nil),
+	assertEqual(
+		t, sorted(unchanged, updated),
+		aasRepoChangedIdentifiers(t, server, idShort, utc(2000, 1), nil),
 	)
-	aasRepoAssertEqual(
-		t, []string{}, aasRepoChangedIdentifiers(t, server, idShort, aasRepoUTC(2100, 1), nil),
+	assertEqual(
+		t, []string{}, aasRepoChangedIdentifiers(t, server, idShort, utc(2100, 1), nil),
 	)
-	aasRepoAssertEqual(
-		t, []string{updated}, aasRepoChangedIdentifiers(t, server, idShort, nil, aasRepoUTC(2026, 3)),
+	assertEqual(
+		t, []string{updated}, aasRepoChangedIdentifiers(t, server, idShort, nil, utc(2026, 3)),
 	)
-	aasRepoAssertEqual(
+	assertEqual(
 		t, []string{updated},
-		aasRepoChangedIdentifiers(t, server, idShort, aasRepoUTC(2100, 1), aasRepoUTC(2026, 3)),
+		aasRepoChangedIdentifiers(t, server, idShort, utc(2100, 1), utc(2026, 3)),
 	)
 }
 
 func TestAasRecentChanges_Pagination(t *testing.T) {
 	server, idShort := aasRepoRecentChangesSetUp(t)
-	aasIdentifiers := aasRepoSorted([]string{
+	aasIdentifiers := sorted(
 		aasRepoPostChanged(t, server, idShort, "2026-01-01T00:00:00Z"),
 		aasRepoPostChanged(t, server, idShort, "2026-01-01T00:00:00Z"),
-		aasRepoPostChanged(t, server, idShort, "2026-01-01T00:00:00Z"),
-	})
+		aasRepoPostChanged(t, server, idShort, "2026-01-01T00:00:00Z"))
 
-	changes := aasRepoCollect(t, client.All(
+	changes := collect(t, client.All(
 		func(cursor *string) (types.IGetAllAssetAdministrationShellsRecentChangesResult, error) {
 			return aasrepository.GetAllAssetAdministrationShellsRecentChanges(
 				t.Context(), server,
@@ -801,7 +702,7 @@ func TestAasRecentChanges_Pagination(t *testing.T) {
 	for _, change := range changes {
 		got = append(got, change.ID())
 	}
-	aasRepoAssertEqual(t, aasIdentifiers, aasRepoSorted(got))
+	assertEqual(t, aasIdentifiers, sorted(got...))
 }
 
 // aasRepoEq builds the comparison of field with the string value.
@@ -816,7 +717,7 @@ func aasRepoEq(field, value string) *types.EqualComparison {
 // which selects the shells with it.
 func aasRepoQuerySetUp(t *testing.T) (client.Server, string, *types.LogicalExpression) {
 	server := serverFromEnvironment(t, aasRepositoryURLVariable)
-	idShort := aasRepoUniqueIDShort()
+	idShort := uniqueIDShort("shell")
 	return server, idShort, types.NewLogicalExpressionFromEqualComparison(
 		aasRepoEq("$aas#idShort", idShort),
 	)
@@ -839,43 +740,41 @@ func aasRepoIDsQuery(condition *types.LogicalExpression) *types.Query {
 func TestAasQuery_QueryByIDShort(t *testing.T) {
 	server, idShort, condition := aasRepoQuerySetUp(t)
 	shell := aasRepoPostWithIDShort(t, server, idShort)
-	aasRepoPostWithIDShort(t, server, aasRepoUniqueIDShort())
+	aasRepoPostWithIDShort(t, server, uniqueIDShort("shell"))
 
 	page, err := aasrepository.QueryAssetAdministrationShells(
 		t.Context(), server, types.NewQuery(condition), nil,
 	)
-	aasRepoMust(t, err)
+	must(t, err)
 	got := []any{}
 	for _, aShell := range page.Result() {
-		got = append(got, aasRepoJsonable(t, aShell))
+		got = append(got, toJsonable(t, aShell))
 	}
-	aasRepoAssertEqual(t, []any{aasRepoJsonable(t, shell)}, got)
+	assertEqual(t, []any{toJsonable(t, shell)}, got)
 }
 
 func TestAasQuery_QueryIDs(t *testing.T) {
 	server, idShort, condition := aasRepoQuerySetUp(t)
-	aasIdentifiers := aasRepoSorted([]string{
+	aasIdentifiers := sorted(
 		aasRepoPostWithIDShort(t, server, idShort).ID(),
-		aasRepoPostWithIDShort(t, server, idShort).ID(),
-	})
+		aasRepoPostWithIDShort(t, server, idShort).ID())
 
 	page, err := aasrepository.QueryAssetAdministrationShellIDs(
 		t.Context(), server, aasRepoIDsQuery(condition), nil,
 	)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, aasIdentifiers, aasRepoSorted(page.Result()))
+	must(t, err)
+	assertEqual(t, aasIdentifiers, sorted(page.Result()...))
 }
 
 func TestAasQuery_Pagination(t *testing.T) {
 	server, idShort, condition := aasRepoQuerySetUp(t)
-	aasIdentifiers := aasRepoSorted([]string{
+	aasIdentifiers := sorted(
 		aasRepoPostWithIDShort(t, server, idShort).ID(),
 		aasRepoPostWithIDShort(t, server, idShort).ID(),
-		aasRepoPostWithIDShort(t, server, idShort).ID(),
-	})
+		aasRepoPostWithIDShort(t, server, idShort).ID())
 
 	query := types.NewQuery(condition)
-	got := aasRepoShellIDs(aasRepoCollect(t, client.All(
+	got := aasRepoShellIDs(collect(t, client.All(
 		func(cursor *string) (types.IGetAssetAdministrationShellsResult, error) {
 			return aasrepository.QueryAssetAdministrationShells(
 				t.Context(), server, query,
@@ -883,10 +782,10 @@ func TestAasQuery_Pagination(t *testing.T) {
 			)
 		},
 	)))
-	aasRepoAssertEqual(t, aasIdentifiers, aasRepoSorted(got))
+	assertEqual(t, aasIdentifiers, sorted(got...))
 
 	idsQuery := aasRepoIDsQuery(condition)
-	gotIDs := aasRepoCollect(t, client.All(
+	gotIDs := collect(t, client.All(
 		func(cursor *string) (*client.IDsResult, error) {
 			return aasrepository.QueryAssetAdministrationShellIDs(
 				t.Context(), server, idsQuery,
@@ -894,7 +793,7 @@ func TestAasQuery_Pagination(t *testing.T) {
 			)
 		},
 	))
-	aasRepoAssertEqual(t, aasIdentifiers, aasRepoSorted(gotIDs))
+	assertEqual(t, aasIdentifiers, sorted(gotIDs...))
 }
 
 func TestAasQuery_FieldsOfTheAssetInformation(t *testing.T) {
@@ -944,7 +843,7 @@ func TestAasQuery_FieldsOfTheAssetInformation(t *testing.T) {
 				)),
 				nil,
 			)
-			aasRepoMust(t, err)
+			must(t, err)
 			expected := []string{}
 			if aCase.expected {
 				expected = []string{shell.ID()}
@@ -953,7 +852,7 @@ func TestAasQuery_FieldsOfTheAssetInformation(t *testing.T) {
 			if got == nil {
 				got = []string{}
 			}
-			aasRepoAssertEqual(t, expected, got)
+			assertEqual(t, expected, got)
 		})
 	}
 }
@@ -1028,7 +927,7 @@ func aasRepoSuperpathsSetUp(t *testing.T) *aasRepoSuperpaths {
 	manual.SetValue(new("manual.txt"))
 
 	s.submodel = types.NewSubmodel(s.submodelIdentifier)
-	s.submodel.SetIDShort(new(aasRepoUniqueIDShort()))
+	s.submodel.SetIDShort(new(uniqueIDShort("shell")))
 	s.submodel.SetSubmodelElements([]types.ISubmodelElement{
 		aasRepoIntProperty("speed", new("1")),
 		aasRepoIntProperty("temperature", new("20")),
@@ -1036,7 +935,7 @@ func aasRepoSuperpathsSetUp(t *testing.T) *aasRepoSuperpaths {
 		aasRepoEchoOperation(),
 	})
 	_, err := submodelrepository.PostSubmodel(t.Context(), s.submodelServer, s.submodel)
-	aasRepoMust(t, err)
+	must(t, err)
 	t.Cleanup(func() { aasRepoDeleteSubmodelIfExists(t, s.submodelServer, s.submodelIdentifier) })
 
 	s.aasIdentifier = uniqueIdentifier("aas")
@@ -1056,8 +955,8 @@ func (s *aasRepoSuperpaths) valueOf(t testing.TB, idShortPath string) (types.Jso
 func (s *aasRepoSuperpaths) assertValue(t testing.TB, idShortPath string, expected float64) {
 	t.Helper()
 	got, err := s.valueOf(t, idShortPath)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, expected, got)
+	must(t, err)
+	assertEqual(t, expected, got)
 }
 
 func TestAasSuperpaths_ReadsGiveTheSameAsTheSubmodelRepository(t *testing.T) {
@@ -1120,18 +1019,18 @@ func TestAasSuperpaths_ReadsGiveTheSameAsTheSubmodelRepository(t *testing.T) {
 			r(submodelrepository.GetSubmodelElementByPathPath(ctx, smServer, sm, "speed", nil))},
 	}
 
-	comparable := func(t testing.TB, value any) any {
+	normalized := func(t testing.TB, value any) any {
 		if instance, ok := value.(types.IClass); ok {
-			return aasRepoJsonable(t, instance)
+			return toJsonable(t, instance)
 		}
 		return value
 	}
 
 	for _, aCase := range cases {
 		t.Run(aCase.name, func(t *testing.T) {
-			aasRepoMust(t, aCase.got.err)
-			aasRepoMust(t, aCase.expected.err)
-			aasRepoAssertEqual(t, comparable(t, aCase.expected.value), comparable(t, aCase.got.value))
+			must(t, aCase.got.err)
+			must(t, aCase.expected.err)
+			assertEqual(t, normalized(t, aCase.expected.value), normalized(t, aCase.got.value))
 		})
 	}
 }
@@ -1144,39 +1043,39 @@ func TestAasSuperpaths_SubmodelNotReferredByTheShell(t *testing.T) {
 	// it, so it is not a submodel of the shell.
 	other := types.NewSubmodel(uniqueIdentifier("sm"))
 	_, err := submodelrepository.PostSubmodel(t.Context(), s.submodelServer, other)
-	aasRepoMust(t, err)
+	must(t, err)
 	t.Cleanup(func() { aasRepoDeleteSubmodelIfExists(t, s.submodelServer, other.ID()) })
 
 	_, err = aasrepository.GetSubmodelByID(t.Context(), s.server, s.aasIdentifier, other.ID(), nil)
-	aasRepoAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestAasSuperpaths_WritesOfTheElements(t *testing.T) {
 	s := aasRepoSuperpathsSetUp(t)
 	ctx, a, sm := t.Context(), s.aasIdentifier, s.submodelIdentifier
 
-	aasRepoMust(t, aasrepository.PutSubmodelElementByPath(
+	must(t, aasrepository.PutSubmodelElementByPath(
 		ctx, s.server, a, sm, "speed", aasRepoIntProperty("speed", new("2")),
 	))
 	s.assertValue(t, "speed", 2)
 
-	aasRepoMust(t, aasrepository.PatchSubmodelElementValueByPath(
+	must(t, aasrepository.PatchSubmodelElementValueByPath(
 		ctx, s.server, a, sm, "speed", aasRepoIntProperty("speed", new("3")), nil,
 	))
 	s.assertValue(t, "speed", 3)
 
-	aasRepoMust(t, aasrepository.PatchSubmodelElementValueByPathValueOnly(
+	must(t, aasrepository.PatchSubmodelElementValueByPathValueOnly(
 		ctx, s.server, a, sm, "speed", aasRepoIntProperty("speed", new("4")), nil,
 	))
 	s.assertValue(t, "speed", 4)
 
 	_, err := aasrepository.PostSubmodelElement(ctx, s.server, a, sm, aasRepoIntProperty("pressure", new("7")))
-	aasRepoMust(t, err)
+	must(t, err)
 	s.assertValue(t, "pressure", 7)
 
-	aasRepoMust(t, aasrepository.DeleteSubmodelElementByPath(ctx, s.server, a, sm, "pressure"))
+	must(t, aasrepository.DeleteSubmodelElementByPath(ctx, s.server, a, sm, "pressure"))
 	_, err = s.valueOf(t, "pressure")
-	aasRepoAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestAasSuperpaths_PostIntoACollection(t *testing.T) {
@@ -1186,11 +1085,11 @@ func TestAasSuperpaths_PostIntoACollection(t *testing.T) {
 	motor := types.NewSubmodelElementCollection()
 	motor.SetIDShort(new("motor"))
 	_, err := aasrepository.PostSubmodelElement(ctx, s.server, a, sm, motor)
-	aasRepoMust(t, err)
+	must(t, err)
 	_, err = aasrepository.PostSubmodelElementByPath(
 		ctx, s.server, a, sm, "motor", aasRepoIntProperty("rpm", new("900")),
 	)
-	aasRepoMust(t, err)
+	must(t, err)
 	s.assertValue(t, "motor.rpm", 900)
 }
 
@@ -1205,22 +1104,22 @@ func TestAasSuperpaths_WritesOfTheSubmodel(t *testing.T) {
 		return submodel
 	}
 
-	aasRepoMust(t, aasrepository.PutSubmodelByID(ctx, s.server, a, sm, withSpeed("8", s.submodel.IDShort())))
+	must(t, aasrepository.PutSubmodelByID(ctx, s.server, a, sm, withSpeed("8", s.submodel.IDShort())))
 	s.assertValue(t, "speed", 8)
 
-	aasRepoMust(t, aasrepository.PatchSubmodel(ctx, s.server, a, sm, withSpeed("9", s.submodel.IDShort())))
+	must(t, aasrepository.PatchSubmodel(ctx, s.server, a, sm, withSpeed("9", s.submodel.IDShort())))
 	s.assertValue(t, "speed", 9)
 
-	aasRepoMust(t, aasrepository.PatchSubmodelByIDValueOnly(ctx, s.server, a, sm, withSpeed("10", nil)))
+	must(t, aasrepository.PatchSubmodelByIDValueOnly(ctx, s.server, a, sm, withSpeed("10", nil)))
 	s.assertValue(t, "speed", 10)
 
 	metadata := types.NewSubmodelMetadata(sm)
 	metadata.SetIDShort(s.submodel.IDShort())
 	metadata.SetCategory(new("PARAMETER"))
-	aasRepoMust(t, aasrepository.PatchSubmodelByIDMetadata(ctx, s.server, a, sm, metadata))
+	must(t, aasrepository.PatchSubmodelByIDMetadata(ctx, s.server, a, sm, metadata))
 
 	got, err := submodelrepository.GetSubmodelByIDMetadata(ctx, s.submodelServer, sm)
-	aasRepoMust(t, err)
+	must(t, err)
 	if got.Category() == nil || *got.Category() != "PARAMETER" {
 		t.Fatalf("Expected the category PARAMETER, got %v", got.Category())
 	}
@@ -1228,19 +1127,19 @@ func TestAasSuperpaths_WritesOfTheSubmodel(t *testing.T) {
 
 func TestAasSuperpaths_DeleteTheSubmodel(t *testing.T) {
 	s := aasRepoSuperpathsSetUp(t)
-	aasRepoMust(t, aasrepository.DeleteSubmodelByID(t.Context(), s.server, s.aasIdentifier, s.submodelIdentifier))
+	must(t, aasrepository.DeleteSubmodelByID(t.Context(), s.server, s.aasIdentifier, s.submodelIdentifier))
 
 	// NOTE (mristin):
 	// Part 2 does not say whether deleting through the shell also removes
 	// the reference of the shell, so we only check that the submodel is gone
 	// from the shell.
 	_, err := aasrepository.GetSubmodelByID(t.Context(), s.server, s.aasIdentifier, s.submodelIdentifier, nil)
-	aasRepoAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func (s *aasRepoSuperpaths) putManual(t testing.TB) {
 	t.Helper()
-	aasRepoMust(t, aasrepository.PutFileByPath(
+	must(t, aasrepository.PutFileByPath(
 		t.Context(), s.server, s.aasIdentifier, s.submodelIdentifier, "manual",
 		bytes.NewReader([]byte("Read me.")),
 		&aasrepository.PutFileByPathOptions{FileName: new("manual.txt"), ContentType: new("text/plain")},
@@ -1252,14 +1151,14 @@ func TestAasSuperpaths_UploadAndDeleteTheAttachment(t *testing.T) {
 	s.putManual(t)
 
 	download, err := submodelrepository.GetFileByPath(t.Context(), s.submodelServer, s.submodelIdentifier, "manual")
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, []byte("Read me."), aasRepoReadAll(t, download))
+	must(t, err)
+	assertEqual(t, []byte("Read me."), aasRepoReadAll(t, download))
 
-	aasRepoMust(t, aasrepository.DeleteFileByPath(
+	must(t, aasrepository.DeleteFileByPath(
 		t.Context(), s.server, s.aasIdentifier, s.submodelIdentifier, "manual",
 	))
 	_, err = submodelrepository.GetFileByPath(t.Context(), s.submodelServer, s.submodelIdentifier, "manual")
-	aasRepoAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestAasSuperpaths_DownloadTheAttachment(t *testing.T) {
@@ -1269,8 +1168,8 @@ func TestAasSuperpaths_DownloadTheAttachment(t *testing.T) {
 	download, err := aasrepository.GetFileByPath(
 		t.Context(), s.server, s.aasIdentifier, s.submodelIdentifier, "manual",
 	)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, []byte("Read me."), aasRepoReadAll(t, download))
+	must(t, err)
+	assertEqual(t, []byte("Read me."), aasRepoReadAll(t, download))
 }
 
 func TestAasSuperpaths_MetadataOfTheElements(t *testing.T) {
@@ -1278,7 +1177,7 @@ func TestAasSuperpaths_MetadataOfTheElements(t *testing.T) {
 	_, err := aasrepository.GetAllSubmodelElementsMetadata(
 		t.Context(), s.server, s.aasIdentifier, s.submodelIdentifier, nil,
 	)
-	aasRepoMust(t, err)
+	must(t, err)
 }
 
 func TestAasSuperpaths_PatchTheMetadataOfAnElement(t *testing.T) {
@@ -1286,14 +1185,14 @@ func TestAasSuperpaths_PatchTheMetadataOfAnElement(t *testing.T) {
 	metadata := types.NewPropertyMetadata(types.DataTypeDefXSDInt)
 	metadata.SetIDShort(new("speed"))
 	metadata.SetCategory(new("PARAMETER"))
-	aasRepoMust(t, aasrepository.PatchSubmodelElementValueByPathMetadata(
+	must(t, aasrepository.PatchSubmodelElementValueByPathMetadata(
 		t.Context(), s.server, s.aasIdentifier, s.submodelIdentifier, "speed", metadata,
 	))
 
 	speed, err := submodelrepository.GetSubmodelElementByPath(
 		t.Context(), s.submodelServer, s.submodelIdentifier, "speed", nil,
 	)
-	aasRepoMust(t, err)
+	must(t, err)
 	if speed.Category() == nil || *speed.Category() != "PARAMETER" {
 		t.Fatalf("Expected the category PARAMETER, got %v", speed.Category())
 	}
@@ -1309,45 +1208,31 @@ func TestAasSuperpaths_Invoke(t *testing.T) {
 	})
 	request.SetClientTimeoutDuration(new("PT10S"))
 	result, err := aasrepository.InvokeOperation(ctx, s.server, a, sm, "echo", request)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, types.ExecutionStateCompleted, result.ExecutionState())
+	must(t, err)
+	assertEqual(t, types.ExecutionStateCompleted, result.ExecutionState())
 	values := []string{}
 	for _, variable := range result.OutputArguments() {
 		if property, ok := variable.Value().(types.IProperty); ok && property.Value() != nil {
 			values = append(values, *property.Value())
 		}
 	}
-	aasRepoAssertEqual(t, []string{"5"}, values)
+	assertEqual(t, []string{"5"}, values)
 
 	requestValueOnly := types.NewOperationRequestValueOnly()
 	requestValueOnly.SetInputArguments(types.JsonObject{"count": float64(6)})
 	requestValueOnly.SetClientTimeoutDuration(new("PT10S"))
 	resultValueOnly, err := aasrepository.InvokeOperationValueOnly(ctx, s.server, a, sm, "echo", requestValueOnly)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, types.JsonObject{"countOut": float64(6)}, resultValueOnly.OutputArguments())
-}
-
-// aasRepoIsFinished tells whether the execution state is final.
-func aasRepoIsFinished(state types.ExecutionState) bool {
-	return state != types.ExecutionStateInitiated && state != types.ExecutionStateRunning
+	must(t, err)
+	assertEqual(t, types.JsonObject{"countOut": float64(6)}, resultValueOnly.OutputArguments())
 }
 
 func (s *aasRepoSuperpaths) wait(t testing.TB, handleID string) types.IBaseOperationResult {
 	t.Helper()
-	deadline := time.Now().Add(aasRepoDeadline)
-	for {
-		status, err := aasrepository.GetOperationAsyncStatus(
+	return waitUntilFinished(t, "The invocation", aasRepoDeadline, func() (types.IBaseOperationResult, error) {
+		return aasrepository.GetOperationAsyncStatus(
 			t.Context(), s.server, s.aasIdentifier, s.submodelIdentifier, "echo", handleID,
 		)
-		aasRepoMust(t, err)
-		if aasRepoIsFinished(status.ExecutionState()) {
-			return status
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("The invocation did not finish in time")
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
+	})
 }
 
 func TestAasSuperpaths_InvokeAsync(t *testing.T) {
@@ -1359,30 +1244,30 @@ func TestAasSuperpaths_InvokeAsync(t *testing.T) {
 		types.NewOperationVariable(aasRepoIntProperty("count", new("5"))),
 	})
 	handle, err := aasrepository.InvokeOperationAsync(ctx, s.server, a, sm, "echo", request)
-	aasRepoMust(t, err)
+	must(t, err)
 	status := s.wait(t, handle.HandleID())
-	aasRepoAssertEqual(t, types.ExecutionStateCompleted, status.ExecutionState())
+	assertEqual(t, types.ExecutionStateCompleted, status.ExecutionState())
 
 	result, err := aasrepository.GetOperationAsyncResult(ctx, s.server, a, sm, "echo", handle.HandleID())
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, types.ExecutionStateCompleted, result.ExecutionState())
+	must(t, err)
+	assertEqual(t, types.ExecutionStateCompleted, result.ExecutionState())
 
 	resultValueOnly, err := aasrepository.GetOperationAsyncResultValueOnly(
 		ctx, s.server, a, sm, "echo", handle.HandleID(),
 	)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, types.JsonObject{"countOut": float64(5)}, resultValueOnly.OutputArguments())
+	must(t, err)
+	assertEqual(t, types.JsonObject{"countOut": float64(5)}, resultValueOnly.OutputArguments())
 
 	requestValueOnly := types.NewOperationRequestAsyncValueOnly("PT10S")
 	requestValueOnly.SetInputArguments(types.JsonObject{"count": float64(7)})
 	handleValueOnly, err := aasrepository.InvokeOperationAsyncValueOnly(
 		ctx, s.server, a, sm, "echo", requestValueOnly,
 	)
-	aasRepoMust(t, err)
+	must(t, err)
 	s.wait(t, handleValueOnly.HandleID())
 	resultValueOnly, err = aasrepository.GetOperationAsyncResultValueOnly(
 		ctx, s.server, a, sm, "echo", handleValueOnly.HandleID(),
 	)
-	aasRepoMust(t, err)
-	aasRepoAssertEqual(t, types.JsonObject{"countOut": float64(7)}, resultValueOnly.OutputArguments())
+	must(t, err)
+	assertEqual(t, types.JsonObject{"countOut": float64(7)}, resultValueOnly.OutputArguments())
 }

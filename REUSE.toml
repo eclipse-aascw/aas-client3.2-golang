@@ -31,9 +31,8 @@ precedence = "override"
 SPDX-FileCopyrightText = "Industrial Digital Twin Association e. V."
 SPDX-License-Identifier = "CC-BY-4.0"
 
-# The Docker Compose files and the operation delegate of the live tests are
-# copied unchanged from aas-client3.2-python, so that both clients run against
-# the same setup.
+# The Docker Compose files and the operation delegate of the live tests come
+# from aas-client3.2-python, so that both clients run against the same setup.
 [[annotations]]
 path = "livetests/docker/**"
 precedence = "aggregate"

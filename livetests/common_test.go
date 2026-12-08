@@ -13,10 +13,13 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
+	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -24,6 +27,7 @@ import (
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/asyncbulk"
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
+	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
 
@@ -334,4 +338,129 @@ func minimalAASX(aasIdentifier string) []byte {
 		panic(err)
 	}
 	return buffer.Bytes()
+}
+
+// must fails the test on an error.
+func must(t testing.TB, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// mustValue gives the value once the test is passed, and fails the test on an
+// error, as in mustValue(f())(t).
+func mustValue[T any](value T, err error) func(t testing.TB) T {
+	return func(t testing.TB) T {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+}
+
+// assertEqual fails the test if expected and got are not deeply equal.
+func assertEqual(t testing.TB, expected, got any) {
+	t.Helper()
+	if !reflect.DeepEqual(expected, got) {
+		t.Fatalf("Expected %#v, got %#v", expected, got)
+	}
+}
+
+// assertIs fails the test if err does not match target.
+func assertIs(t testing.TB, err, target error) {
+	t.Helper()
+	if !errors.Is(err, target) {
+		t.Fatalf("Expected an error matching %v, got %v", target, err)
+	}
+}
+
+// toJsonable serializes instance to a JSON-able value.
+func toJsonable(t testing.TB, instance types.IClass) map[string]any {
+	t.Helper()
+	jsonable, err := jsonization.ToJsonable(instance)
+	if err != nil {
+		t.Fatalf("Failed to serialize %T: %v", instance, err)
+	}
+	return jsonable
+}
+
+// collect gives all the items, and fails the test on the error of a page.
+func collect[T any](t testing.TB, items func(yield func(T, error) bool)) []T {
+	t.Helper()
+	result := []T{}
+	for item, err := range items {
+		if err != nil {
+			t.Fatalf("Failed to get a page: %v", err)
+		}
+		result = append(result, item)
+	}
+	return result
+}
+
+// sorted gives a sorted copy of values, never nil.
+func sorted(values ...string) []string {
+	result := append([]string{}, values...)
+	slices.Sort(result)
+	return result
+}
+
+// uniqueIDShort generates an ID-short which no other test, nor other run,
+// uses. An ID-short must start with a letter, and contain only letters,
+// digits and underscores.
+func uniqueIDShort(prefix string) string {
+	return prefix + "_" + strings.ReplaceAll(newUUID(), "-", "")
+}
+
+// utc gives the first day of the month in UTC.
+func utc(year int, month time.Month) *time.Time {
+	return new(time.Date(year, month, 1, 0, 0, 0, 0, time.UTC))
+}
+
+// nowBetweenChanges gives a time between the changes before and after the
+// call. The server records the times of the changes, so the clocks must agree
+// within the margin.
+func nowBetweenChanges() time.Time {
+	time.Sleep(500 * time.Millisecond)
+	now := time.Now().UTC()
+	time.Sleep(500 * time.Millisecond)
+	return now
+}
+
+// payloadOf decodes the payload of a JWS in the compact serialization.
+func payloadOf(t testing.TB, jws string) any {
+	t.Helper()
+	segments := strings.Split(jws, ".")
+	if len(segments) != 3 {
+		t.Fatalf("Expected a JWS in the compact serialization, got %q", jws)
+	}
+	data, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(segments[1], "="))
+	must(t, err)
+	var payload any
+	must(t, json.Unmarshal(data, &payload))
+	return payload
+}
+
+// waitUntilFinished polls status until the execution state is final, and
+// gives the last status. It fails the test if what does not finish in time.
+func waitUntilFinished(
+	t testing.TB, what string, timeout time.Duration, status func() (types.IBaseOperationResult, error),
+) types.IBaseOperationResult {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for {
+		result, err := status()
+		if err != nil {
+			t.Fatalf("Failed to get the status of %s: %v", what, err)
+		}
+		if state := result.ExecutionState(); state != types.ExecutionStateInitiated &&
+			state != types.ExecutionStateRunning {
+			return result
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s did not finish in time", what)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }

@@ -15,7 +15,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -72,10 +71,6 @@ func smrSubmodel(submodelIdentifier string, idShort *string) *types.Submodel {
 		smrReadings(),
 	})
 	return submodel
-}
-
-func smrUniqueIDShort() string {
-	return "submodel_" + strings.ReplaceAll(newUUID(), "-", "")
 }
 
 // smrUnordered lists, per model type, the property which holds the elements
@@ -228,32 +223,6 @@ func smrNormalized(t testing.TB, value any) any {
 	return result
 }
 
-func smrAssertEqual(t testing.TB, expected, got any) {
-	t.Helper()
-	if !reflect.DeepEqual(expected, got) {
-		t.Fatalf("Expected\n%#v\nbut got\n%#v", expected, got)
-	}
-}
-
-func smrAssertIs(t testing.TB, err, target error) {
-	t.Helper()
-	if !errors.Is(err, target) {
-		t.Fatalf("Expected an error matching %v, but got %v", target, err)
-	}
-}
-
-// smrMust gives the value of a call, or fails the test with its error, as in
-// smrMust(f())(t).
-func smrMust[T any](value T, err error) func(t testing.TB) T {
-	return func(t testing.TB) T {
-		t.Helper()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return value
-	}
-}
-
 func smrServer(t testing.TB) client.Server {
 	t.Helper()
 	return serverFromEnvironment(t, submodelRepositoryURLVariable)
@@ -290,33 +259,16 @@ func smrReferenceValues[R interface{ Keys() []types.IKey }](references []R) []st
 	return result
 }
 
-func smrCollect[T any](t testing.TB, items func(func(T, error) bool)) []T {
-	t.Helper()
-	var result []T
-	for item, err := range items {
-		if err != nil {
-			t.Fatal(err)
-		}
-		result = append(result, item)
-	}
-	return result
-}
-
-func smrSorted(values []string) []string {
-	slices.Sort(values)
-	return values
-}
-
 func TestSubmodelRepository_RoundTrip(t *testing.T) {
 	server := smrServer(t)
 	submodelIdentifier := uniqueIdentifier("sm")
-	submodel := smrSubmodel(submodelIdentifier, new(smrUniqueIDShort()))
+	submodel := smrSubmodel(submodelIdentifier, new(uniqueIDShort("submodel")))
 	smrPost(t, server, submodel)
 
-	got := smrMust(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil))(t)
-	smrAssertEqual(t, smrJsonable(t, submodel), smrJsonable(t, got))
+	got := mustValue(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil))(t)
+	assertEqual(t, smrJsonable(t, submodel), smrJsonable(t, got))
 
-	smrMust(submodelrepository.GetSubmodelByIDReference(t.Context(), server, submodelIdentifier))(t)
+	mustValue(submodelrepository.GetSubmodelByIDReference(t.Context(), server, submodelIdentifier))(t)
 }
 
 func TestSubmodelRepository_SubmodelWithoutIDShort(t *testing.T) {
@@ -325,8 +277,8 @@ func TestSubmodelRepository_SubmodelWithoutIDShort(t *testing.T) {
 	submodel := smrSubmodel(submodelIdentifier, nil)
 	smrPost(t, server, submodel)
 
-	got := smrMust(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil))(t)
-	smrAssertEqual(t, smrJsonable(t, submodel), smrJsonable(t, got))
+	got := mustValue(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil))(t)
+	assertEqual(t, smrJsonable(t, submodel), smrJsonable(t, got))
 }
 
 func TestSubmodelRepository_PutCreatesAndThenUpdates(t *testing.T) {
@@ -337,22 +289,22 @@ func TestSubmodelRepository_PutCreatesAndThenUpdates(t *testing.T) {
 	recording, recorder := recordStatuses(server)
 	err := submodelrepository.PutSubmodelByID(
 		t.Context(), recording, submodelIdentifier,
-		smrSubmodel(submodelIdentifier, new(smrUniqueIDShort())),
+		smrSubmodel(submodelIdentifier, new(uniqueIDShort("submodel"))),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	smrAssertEqual(t, 201, recorder.lastStatus())
+	assertEqual(t, 201, recorder.lastStatus())
 
-	updatedSubmodel := smrSubmodel(submodelIdentifier, new(smrUniqueIDShort()))
+	updatedSubmodel := smrSubmodel(submodelIdentifier, new(uniqueIDShort("submodel")))
 	err = submodelrepository.PutSubmodelByID(t.Context(), recording, submodelIdentifier, updatedSubmodel)
 	if err != nil {
 		t.Fatal(err)
 	}
-	smrAssertEqual(t, 204, recorder.lastStatus())
+	assertEqual(t, 204, recorder.lastStatus())
 
-	got := smrMust(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil))(t)
-	smrAssertEqual(t, smrJsonable(t, updatedSubmodel), smrJsonable(t, got))
+	got := mustValue(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil))(t)
+	assertEqual(t, smrJsonable(t, updatedSubmodel), smrJsonable(t, got))
 }
 
 func TestSubmodelRepository_PostExistingSubmodelConflicts(t *testing.T) {
@@ -361,33 +313,33 @@ func TestSubmodelRepository_PostExistingSubmodelConflicts(t *testing.T) {
 	smrPost(t, server, smrSubmodel(submodelIdentifier, nil))
 
 	_, err := submodelrepository.PostSubmodel(t.Context(), server, smrSubmodel(submodelIdentifier, nil))
-	smrAssertIs(t, err, client.ErrConflict)
+	assertIs(t, err, client.ErrConflict)
 }
 
 func TestSubmodelRepository_Delete(t *testing.T) {
 	server := smrServer(t)
 	submodelIdentifier := uniqueIdentifier("sm")
-	smrMust(submodelrepository.PostSubmodel(t.Context(), server, smrSubmodel(submodelIdentifier, nil)))(t)
+	mustValue(submodelrepository.PostSubmodel(t.Context(), server, smrSubmodel(submodelIdentifier, nil)))(t)
 
 	if err := submodelrepository.DeleteSubmodelByID(t.Context(), server, submodelIdentifier); err != nil {
 		t.Fatal(err)
 	}
 
 	_, err := submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil)
-	smrAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 	var httpError *client.HTTPError
 	if !errors.As(err, &httpError) || httpError.Result == nil {
 		t.Fatalf("Expected a Result in the error, got %v", err)
 	}
 
 	err = submodelrepository.DeleteSubmodelByID(t.Context(), server, submodelIdentifier)
-	smrAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestSubmodelRepository_PatchSubmodelByID(t *testing.T) {
 	server := smrServer(t)
 	submodelIdentifier := uniqueIdentifier("sm")
-	idShort := smrUniqueIDShort()
+	idShort := uniqueIDShort("submodel")
 	smrPost(t, server, smrSubmodel(submodelIdentifier, &idShort))
 
 	// NOTE (mristin):
@@ -400,42 +352,42 @@ func TestSubmodelRepository_PatchSubmodelByID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := smrMust(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil))(t)
-	smrAssertEqual(t, smrJsonable(t, patched), smrJsonable(t, got))
+	got := mustValue(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil))(t)
+	assertEqual(t, smrJsonable(t, patched), smrJsonable(t, got))
 }
 
 func TestSubmodelRepository_GetSubmodelByIDMetadata(t *testing.T) {
 	server := smrServer(t)
 	submodelIdentifier := uniqueIdentifier("sm")
-	submodel := smrSubmodel(submodelIdentifier, new(smrUniqueIDShort()))
+	submodel := smrSubmodel(submodelIdentifier, new(uniqueIDShort("submodel")))
 	submodel.SetSemanticID(smrSemanticID("urn:example:metadata"))
 	smrPost(t, server, submodel)
 
-	got := smrMust(submodelrepository.GetSubmodelByIDMetadata(t.Context(), server, submodelIdentifier))(t)
-	smrAssertEqual(t, smrExpectedMetadata(t, submodel), smrMetadataJsonable(t, got))
+	got := mustValue(submodelrepository.GetSubmodelByIDMetadata(t.Context(), server, submodelIdentifier))(t)
+	assertEqual(t, smrExpectedMetadata(t, submodel), smrMetadataJsonable(t, got))
 }
 
 func TestSubmodelRepository_GetAllSubmodelsMetadataWithIDShort(t *testing.T) {
 	server := smrServer(t)
 	submodelIdentifier := uniqueIdentifier("sm")
-	idShort := smrUniqueIDShort()
+	idShort := uniqueIDShort("submodel")
 	submodel := smrSubmodel(submodelIdentifier, &idShort)
 	smrPost(t, server, submodel)
 
-	page := smrMust(submodelrepository.GetAllSubmodelsMetadata(
+	page := mustValue(submodelrepository.GetAllSubmodelsMetadata(
 		t.Context(), server, &submodelrepository.GetAllSubmodelsMetadataOptions{IDShort: &idShort},
 	))(t)
 	var got []any
 	for _, item := range page.Result() {
 		got = append(got, smrMetadataJsonable(t, item))
 	}
-	smrAssertEqual(t, []any{smrExpectedMetadata(t, submodel)}, got)
+	assertEqual(t, []any{smrExpectedMetadata(t, submodel)}, got)
 }
 
 func TestSubmodelRepository_PatchSubmodelByIDMetadata(t *testing.T) {
 	server := smrServer(t)
 	submodelIdentifier := uniqueIdentifier("sm")
-	idShort := smrUniqueIDShort()
+	idShort := uniqueIDShort("submodel")
 	smrPost(t, server, smrSubmodel(submodelIdentifier, &idShort))
 
 	semanticID := smrSemanticID("urn:example:patched")
@@ -451,13 +403,13 @@ func TestSubmodelRepository_PatchSubmodelByIDMetadata(t *testing.T) {
 	// The submodel elements remain unchanged with the metadata.
 	expected := smrSubmodel(submodelIdentifier, &idShort)
 	expected.SetSemanticID(semanticID)
-	got := smrMust(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil))(t)
-	smrAssertEqual(t, smrJsonable(t, expected), smrJsonable(t, got))
+	got := mustValue(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil))(t)
+	assertEqual(t, smrJsonable(t, expected), smrJsonable(t, got))
 }
 
 func TestSubmodelRepository_PaginationWithIDShort(t *testing.T) {
 	server := smrServer(t)
-	idShort := smrUniqueIDShort()
+	idShort := uniqueIDShort("submodel")
 	var submodelIdentifiers []string
 	for range 3 {
 		submodelIdentifiers = append(submodelIdentifiers, uniqueIdentifier("sm"))
@@ -467,7 +419,7 @@ func TestSubmodelRepository_PaginationWithIDShort(t *testing.T) {
 		smrPost(t, server, smrSubmodel(submodelIdentifier, &idShort))
 	}
 
-	submodels := smrCollect(t, client.All(func(cursor *string) (types.IGetSubmodelsResult, error) {
+	submodels := collect(t, client.All(func(cursor *string) (types.IGetSubmodelsResult, error) {
 		return submodelrepository.GetAllSubmodels(t.Context(), server, &submodelrepository.GetAllSubmodelsOptions{
 			IDShort: &idShort, Limit: new(1), Cursor: cursor,
 		})
@@ -476,13 +428,13 @@ func TestSubmodelRepository_PaginationWithIDShort(t *testing.T) {
 	for _, submodel := range submodels {
 		got = append(got, submodel.ID())
 	}
-	smrAssertEqual(t, submodelIdentifiers, smrSorted(got))
+	assertEqual(t, submodelIdentifiers, sorted(got...))
 
-	references := smrCollect(t, client.All(func(cursor *string) (types.IGetReferencesResult, error) {
+	references := collect(t, client.All(func(cursor *string) (types.IGetReferencesResult, error) {
 		return submodelrepository.GetAllSubmodelsReference(t.Context(), server,
 			&submodelrepository.GetAllSubmodelsReferenceOptions{IDShort: &idShort, Limit: new(2), Cursor: cursor})
 	}))
-	smrAssertEqual(t, submodelIdentifiers, smrReferenceValues(references))
+	assertEqual(t, submodelIdentifiers, smrReferenceValues(references))
 }
 
 func TestSubmodelRepository_FilterBySemanticID(t *testing.T) {
@@ -505,9 +457,9 @@ func TestSubmodelRepository_FilterBySemanticID(t *testing.T) {
 	// NOTE (mristin):
 	// The specification lets the parameter target both the semantic ID and
 	// the supplemental semantic IDs.
-	expected := smrSorted([]string{withSemanticID, withSupplemental})
+	expected := sorted(withSemanticID, withSupplemental)
 
-	submodels := smrCollect(t, client.All(func(cursor *string) (types.IGetSubmodelsResult, error) {
+	submodels := collect(t, client.All(func(cursor *string) (types.IGetSubmodelsResult, error) {
 		return submodelrepository.GetAllSubmodels(t.Context(), server,
 			&submodelrepository.GetAllSubmodelsOptions{SemanticID: semanticID, Cursor: cursor})
 	}))
@@ -515,19 +467,19 @@ func TestSubmodelRepository_FilterBySemanticID(t *testing.T) {
 	for _, aSubmodel := range submodels {
 		got = append(got, aSubmodel.ID())
 	}
-	smrAssertEqual(t, expected, smrSorted(got))
+	assertEqual(t, expected, sorted(got...))
 
-	references := smrCollect(t, client.All(func(cursor *string) (types.IGetReferencesResult, error) {
+	references := collect(t, client.All(func(cursor *string) (types.IGetReferencesResult, error) {
 		return submodelrepository.GetAllSubmodelsReference(t.Context(), server,
 			&submodelrepository.GetAllSubmodelsReferenceOptions{SemanticID: semanticID, Cursor: cursor})
 	}))
-	smrAssertEqual(t, expected, smrReferenceValues(references))
+	assertEqual(t, expected, smrReferenceValues(references))
 }
 
 func TestSubmodelRepository_BlobValuesAreOmittedByDefault(t *testing.T) {
 	server := smrServer(t)
 	submodelIdentifier := uniqueIdentifier("sm")
-	smrPost(t, server, smrSubmodel(submodelIdentifier, new(smrUniqueIDShort())))
+	smrPost(t, server, smrSubmodel(submodelIdentifier, new(uniqueIDShort("submodel"))))
 
 	// NOTE (mristin):
 	// We add the blob with an update, which has no body in the response, so
@@ -537,7 +489,7 @@ func TestSubmodelRepository_BlobValuesAreOmittedByDefault(t *testing.T) {
 	blob.SetIDShort(new("image"))
 	blob.SetContentType(new("image/png"))
 	blob.SetValue([]byte("\x89PNG\r\n\x1a\n"))
-	withBlob := smrSubmodel(submodelIdentifier, new(smrUniqueIDShort()))
+	withBlob := smrSubmodel(submodelIdentifier, new(uniqueIDShort("submodel")))
 	withBlob.SetSubmodelElements(append(withBlob.SubmodelElements(), blob))
 	if err := submodelrepository.PutSubmodelByID(t.Context(), server, submodelIdentifier, withBlob); err != nil {
 		t.Fatal(err)
@@ -546,24 +498,24 @@ func TestSubmodelRepository_BlobValuesAreOmittedByDefault(t *testing.T) {
 	// NOTE (mristin):
 	// The testing client of the Python client checks that the blob values are
 	// omitted; we check it here.
-	got := smrMust(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil))(t)
+	got := mustValue(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil))(t)
 	for _, element := range got.SubmodelElements() {
 		if gotBlob, ok := element.(types.IBlob); ok && gotBlob.Value() != nil {
 			t.Fatalf("Expected the blob value to be omitted, got %v", gotBlob.Value())
 		}
 	}
-	element := smrMust(submodelrepository.GetSubmodelElementByPath(
+	element := mustValue(submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "image", nil,
 	))(t)
 	if gotBlob, ok := element.(types.IBlob); !ok || gotBlob.Value() != nil {
 		t.Fatalf("Expected a blob without its value, got %v", element)
 	}
 
-	element = smrMust(submodelrepository.GetSubmodelElementByPath(
+	element = mustValue(submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "image",
 		&submodelrepository.GetSubmodelElementByPathOptions{Extent: new(types.ExtentWithBlobValue)},
 	))(t)
-	smrAssertEqual(t, smrJsonable(t, blob), smrJsonable(t, element))
+	assertEqual(t, smrJsonable(t, blob), smrJsonable(t, element))
 }
 
 // smrWithSubmodel creates the submodel of smrSubmodel for the test, and deletes
@@ -583,9 +535,10 @@ func smrAssertNoGrandchildren(t testing.TB, elements []types.ISubmodelElement) {
 	for _, element := range elements {
 		children := 0
 		switch typed := element.(type) {
-		case types.ISubmodelElementCollection:
-			children = len(typed.Value())
+		// A list also matches types.ISubmodelElementCollection, so it goes first.
 		case types.ISubmodelElementList:
+			children = len(typed.Value())
+		case types.ISubmodelElementCollection:
 			children = len(typed.Value())
 		case types.IEntity:
 			children = len(typed.Statements())
@@ -607,48 +560,48 @@ func smrIDShorts(elements []types.ISubmodelElement) []string {
 		}
 		result = append(result, idShort)
 	}
-	return smrSorted(result)
+	return sorted(result...)
 }
 
 func TestSubmodelElements_GetAllSubmodelElementsInPages(t *testing.T) {
 	server, submodelIdentifier := smrWithSubmodel(t, nil)
 
-	elements := smrCollect(t, client.All(func(cursor *string) (types.IGetSubmodelElementsResult, error) {
+	elements := collect(t, client.All(func(cursor *string) (types.IGetSubmodelElementsResult, error) {
 		return submodelrepository.GetAllSubmodelElements(t.Context(), server, submodelIdentifier,
 			&submodelrepository.GetAllSubmodelElementsOptions{Limit: new(1), Cursor: cursor})
 	}))
 	// NOTE (mristin):
 	// The elements of a submodel are not ordered, so the server may page them
 	// in any order.
-	smrAssertEqual(t, []string{"motor", "readings", "speed"}, smrIDShorts(elements))
+	assertEqual(t, []string{"motor", "readings", "speed"}, smrIDShorts(elements))
 }
 
 func TestSubmodelElements_GetAllSubmodelElementsMetadataInPages(t *testing.T) {
 	server, submodelIdentifier := smrWithSubmodel(t, nil)
 
-	items := smrCollect(t, client.All(func(cursor *string) (types.IGetSubmodelElementsMetadataResult, error) {
+	items := collect(t, client.All(func(cursor *string) (types.IGetSubmodelElementsMetadataResult, error) {
 		return submodelrepository.GetAllSubmodelElementsMetadata(t.Context(), server, submodelIdentifier,
 			&submodelrepository.GetAllSubmodelElementsMetadataOptions{Limit: new(1), Cursor: cursor})
 	}))
 	var got []string
 	for _, item := range items {
-		jsonable := smrMust(jsonization.ToJsonable(item))(t)
+		jsonable := mustValue(jsonization.ToJsonable(item))(t)
 		got = append(got, *item.IDShort()+" "+jsonable["modelType"].(string))
 	}
-	smrAssertEqual(t, []string{
+	assertEqual(t, []string{
 		"motor SubmodelElementCollectionMetadata",
 		"readings SubmodelElementListMetadata",
 		"speed PropertyMetadata",
-	}, smrSorted(got))
+	}, sorted(got...))
 }
 
 func TestSubmodelElements_GetSubmodelElementByPathMetadata(t *testing.T) {
 	server, submodelIdentifier := smrWithSubmodel(t, nil)
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPathMetadata(
+	got := mustValue(submodelrepository.GetSubmodelElementByPathMetadata(
 		t.Context(), server, submodelIdentifier, "motor.temperature",
 	))(t)
-	smrAssertEqual(t,
+	assertEqual(t,
 		smrExpectedMetadata(t, smrProperty(new("temperature"), "20")),
 		smrMetadataJsonable(t, got),
 	)
@@ -657,10 +610,10 @@ func TestSubmodelElements_GetSubmodelElementByPathMetadata(t *testing.T) {
 func TestSubmodelElements_GetSubmodelElementByPathMetadataOfACollection(t *testing.T) {
 	server, submodelIdentifier := smrWithSubmodel(t, nil)
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPathMetadata(
+	got := mustValue(submodelrepository.GetSubmodelElementByPathMetadata(
 		t.Context(), server, submodelIdentifier, "motor",
 	))(t)
-	smrAssertEqual(t,
+	assertEqual(t,
 		map[string]any{"idShort": "motor", "modelType": "SubmodelElementCollection"},
 		smrMetadataJsonable(t, got),
 	)
@@ -669,19 +622,19 @@ func TestSubmodelElements_GetSubmodelElementByPathMetadataOfACollection(t *testi
 func TestSubmodelElements_GetSubmodelElementByPath(t *testing.T) {
 	server, submodelIdentifier := smrWithSubmodel(t, nil)
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPath(
+	got := mustValue(submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "motor.temperature", nil,
 	))(t)
-	smrAssertEqual(t, smrJsonable(t, smrProperty(new("temperature"), "20")), smrJsonable(t, got))
+	assertEqual(t, smrJsonable(t, smrProperty(new("temperature"), "20")), smrJsonable(t, got))
 }
 
 func TestSubmodelElements_GetSubmodelElementOfAListByIndex(t *testing.T) {
 	server, submodelIdentifier := smrWithSubmodel(t, nil)
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPath(
+	got := mustValue(submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "readings[1]", nil,
 	))(t)
-	smrAssertEqual(t, smrJsonable(t, smrProperty(nil, "11")), smrJsonable(t, got))
+	assertEqual(t, smrJsonable(t, smrProperty(nil, "11")), smrJsonable(t, got))
 }
 
 func TestSubmodelElements_LevelCoreOfASubmodel(t *testing.T) {
@@ -690,29 +643,29 @@ func TestSubmodelElements_LevelCoreOfASubmodel(t *testing.T) {
 	// NOTE (mristin):
 	// The testing client of the Python client checks that the direct children
 	// come without their children; we check it here.
-	got := smrMust(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier,
+	got := mustValue(submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier,
 		&submodelrepository.GetSubmodelByIDOptions{Level: new(types.LevelCore)}))(t)
-	smrAssertEqual(t, []string{"motor", "readings", "speed"}, smrIDShorts(got.SubmodelElements()))
+	assertEqual(t, []string{"motor", "readings", "speed"}, smrIDShorts(got.SubmodelElements()))
 	smrAssertNoGrandchildren(t, got.SubmodelElements())
 }
 
 func TestSubmodelElements_LevelCoreOfAnElement(t *testing.T) {
 	server, submodelIdentifier := smrWithSubmodel(t, nil)
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPath(t.Context(), server, submodelIdentifier, "motor",
+	got := mustValue(submodelrepository.GetSubmodelElementByPath(t.Context(), server, submodelIdentifier, "motor",
 		&submodelrepository.GetSubmodelElementByPathOptions{Level: new(types.LevelCore)}))(t)
 	collection, ok := got.(types.ISubmodelElementCollection)
 	if !ok {
 		t.Fatalf("Expected a collection, got %v", got)
 	}
-	smrAssertEqual(t, []string{"gearbox", "temperature"}, smrIDShorts(collection.Value()))
+	assertEqual(t, []string{"gearbox", "temperature"}, smrIDShorts(collection.Value()))
 	smrAssertNoGrandchildren(t, collection.Value())
 }
 
 func TestSubmodelElements_LevelCoreOfAListing(t *testing.T) {
 	server, _ := smrWithSubmodel(t, nil)
 
-	page := smrMust(submodelrepository.GetAllSubmodels(t.Context(), server,
+	page := mustValue(submodelrepository.GetAllSubmodels(t.Context(), server,
 		&submodelrepository.GetAllSubmodelsOptions{Level: new(types.LevelCore), Limit: new(10)}))(t)
 	if len(page.Result()) == 0 {
 		t.Fatal("Expected at least one submodel")
@@ -725,19 +678,19 @@ func TestSubmodelElements_MissingElementIsNotFound(t *testing.T) {
 	_, err := submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "motor.missing", nil,
 	)
-	smrAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestSubmodelElements_PostSubmodelElement(t *testing.T) {
 	server, submodelIdentifier := smrWithSubmodel(t, nil)
 
 	element := smrProperty(new("torque"), "5")
-	smrMust(submodelrepository.PostSubmodelElement(t.Context(), server, submodelIdentifier, element))(t)
+	mustValue(submodelrepository.PostSubmodelElement(t.Context(), server, submodelIdentifier, element))(t)
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPath(
+	got := mustValue(submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "torque", nil,
 	))(t)
-	smrAssertEqual(t, smrJsonable(t, element), smrJsonable(t, got))
+	assertEqual(t, smrJsonable(t, element), smrJsonable(t, got))
 }
 
 func TestSubmodelElements_PostExistingSubmodelElementConflicts(t *testing.T) {
@@ -746,21 +699,21 @@ func TestSubmodelElements_PostExistingSubmodelElementConflicts(t *testing.T) {
 	_, err := submodelrepository.PostSubmodelElement(
 		t.Context(), server, submodelIdentifier, smrProperty(new("speed"), "2"),
 	)
-	smrAssertIs(t, err, client.ErrConflict)
+	assertIs(t, err, client.ErrConflict)
 }
 
 func TestSubmodelElements_PostSubmodelElementByPath(t *testing.T) {
 	server, submodelIdentifier := smrWithSubmodel(t, nil)
 
 	element := smrProperty(new("pressure"), "3")
-	smrMust(submodelrepository.PostSubmodelElementByPath(
+	mustValue(submodelrepository.PostSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "motor", element,
 	))(t)
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPath(
+	got := mustValue(submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "motor.pressure", nil,
 	))(t)
-	smrAssertEqual(t, smrJsonable(t, element), smrJsonable(t, got))
+	assertEqual(t, smrJsonable(t, element), smrJsonable(t, got))
 }
 
 func TestSubmodelElements_PutSubmodelElementByPathUpdates(t *testing.T) {
@@ -774,12 +727,12 @@ func TestSubmodelElements_PutSubmodelElementByPathUpdates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	smrAssertEqual(t, 204, recorder.lastStatus())
+	assertEqual(t, 204, recorder.lastStatus())
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPath(
+	got := mustValue(submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "motor.temperature", nil,
 	))(t)
-	smrAssertEqual(t, smrJsonable(t, element), smrJsonable(t, got))
+	assertEqual(t, smrJsonable(t, element), smrJsonable(t, got))
 }
 
 func TestSubmodelElements_PutSubmodelElementByPathCreates(t *testing.T) {
@@ -793,12 +746,12 @@ func TestSubmodelElements_PutSubmodelElementByPathCreates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	smrAssertEqual(t, 201, recorder.lastStatus())
+	assertEqual(t, 201, recorder.lastStatus())
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPath(
+	got := mustValue(submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "motor.humidity", nil,
 	))(t)
-	smrAssertEqual(t, smrJsonable(t, element), smrJsonable(t, got))
+	assertEqual(t, smrJsonable(t, element), smrJsonable(t, got))
 }
 
 func TestSubmodelElements_PatchSubmodelElementByPath(t *testing.T) {
@@ -812,10 +765,10 @@ func TestSubmodelElements_PatchSubmodelElementByPath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPath(
+	got := mustValue(submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "motor.temperature", nil,
 	))(t)
-	smrAssertEqual(t, smrJsonable(t, element), smrJsonable(t, got))
+	assertEqual(t, smrJsonable(t, element), smrJsonable(t, got))
 }
 
 func TestSubmodelElements_PatchSubmodelElementByPathMetadata(t *testing.T) {
@@ -837,10 +790,10 @@ func TestSubmodelElements_PatchSubmodelElementByPathMetadata(t *testing.T) {
 	expected := smrProperty(new("temperature"), "20")
 	expected.SetDescription(description)
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPath(
+	got := mustValue(submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "motor.temperature", nil,
 	))(t)
-	smrAssertEqual(t, smrJsonable(t, expected), smrJsonable(t, got))
+	assertEqual(t, smrJsonable(t, expected), smrJsonable(t, got))
 }
 
 func TestSubmodelElements_DeleteSubmodelElementByPath(t *testing.T) {
@@ -854,10 +807,10 @@ func TestSubmodelElements_DeleteSubmodelElementByPath(t *testing.T) {
 	_, err = submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "motor.temperature", nil,
 	)
-	smrAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 
 	err = submodelrepository.DeleteSubmodelElementByPath(t.Context(), server, submodelIdentifier, "motor.temperature")
-	smrAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func smrExternalReference(value string) types.IReference {
@@ -982,7 +935,7 @@ func smrCore(submodel *types.Submodel) *types.Submodel {
 func smrWithValueSubmodel(t testing.TB) (client.Server, *types.Submodel) {
 	t.Helper()
 	server := smrServer(t)
-	submodel := smrValueSubmodel(uniqueIdentifier("sm"), smrUniqueIDShort(), "1", "20")
+	submodel := smrValueSubmodel(uniqueIdentifier("sm"), uniqueIDShort("submodel"), "1", "20")
 	smrPost(t, server, submodel)
 	return server, submodel
 }
@@ -990,22 +943,22 @@ func smrWithValueSubmodel(t testing.TB) (client.Server, *types.Submodel) {
 func TestSubmodelValueOnly_GetSubmodelByIDValueOnly(t *testing.T) {
 	server, submodel := smrWithValueSubmodel(t)
 
-	got := smrMust(submodelrepository.GetSubmodelByIDValueOnly(t.Context(), server, submodel.ID(), nil))(t)
-	smrAssertEqual(t, smrValueOnly(t, submodel), smrNormalized(t, got))
+	got := mustValue(submodelrepository.GetSubmodelByIDValueOnly(t.Context(), server, submodel.ID(), nil))(t)
+	assertEqual(t, smrValueOnly(t, submodel), smrNormalized(t, got))
 }
 
 func TestSubmodelValueOnly_GetAllSubmodelsValueOnlyWithIDShort(t *testing.T) {
 	server, submodel := smrWithValueSubmodel(t)
 
-	page := smrMust(submodelrepository.GetAllSubmodelsValueOnly(t.Context(), server,
+	page := mustValue(submodelrepository.GetAllSubmodelsValueOnly(t.Context(), server,
 		&submodelrepository.GetAllSubmodelsValueOnlyOptions{IDShort: submodel.IDShort()}))(t)
-	smrAssertEqual(t, []any{smrValueOnly(t, submodel)}, smrNormalized(t, page.Result()))
+	assertEqual(t, []any{smrValueOnly(t, submodel)}, smrNormalized(t, page.Result()))
 }
 
 func TestSubmodelValueOnly_GetAllSubmodelElementsValueOnly(t *testing.T) {
 	server, submodel := smrWithValueSubmodel(t)
 
-	items := smrCollect(t, client.All(func(cursor *string) (types.IGetSubmodelElementsValueResult, error) {
+	items := collect(t, client.All(func(cursor *string) (types.IGetSubmodelElementsValueResult, error) {
 		return submodelrepository.GetAllSubmodelElementsValueOnly(t.Context(), server, submodel.ID(),
 			&submodelrepository.GetAllSubmodelElementsValueOnlyOptions{Limit: new(5), Cursor: cursor})
 	}))
@@ -1015,7 +968,7 @@ func TestSubmodelValueOnly_GetAllSubmodelElementsValueOnly(t *testing.T) {
 			got[key] = value
 		}
 	}
-	smrAssertEqual(t, smrValueOnly(t, submodel), smrNormalized(t, got))
+	assertEqual(t, smrValueOnly(t, submodel), smrNormalized(t, got))
 }
 
 func TestSubmodelValueOnly_GetSubmodelElementByPathValueOnly(t *testing.T) {
@@ -1023,10 +976,10 @@ func TestSubmodelValueOnly_GetSubmodelElementByPathValueOnly(t *testing.T) {
 
 	for _, element := range submodel.SubmodelElements() {
 		t.Run(*element.IDShort(), func(t *testing.T) {
-			got := smrMust(submodelrepository.GetSubmodelElementByPathValueOnly(
+			got := mustValue(submodelrepository.GetSubmodelElementByPathValueOnly(
 				t.Context(), server, submodel.ID(), *element.IDShort(), nil,
 			))(t)
-			smrAssertEqual(t, smrValueOnly(t, element), smrNormalized(t, got))
+			assertEqual(t, smrValueOnly(t, element), smrNormalized(t, got))
 		})
 	}
 }
@@ -1034,10 +987,10 @@ func TestSubmodelValueOnly_GetSubmodelElementByPathValueOnly(t *testing.T) {
 func TestSubmodelValueOnly_GetSubmodelElementOfAListByIndexValueOnly(t *testing.T) {
 	server, submodel := smrWithValueSubmodel(t)
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPathValueOnly(
+	got := mustValue(submodelrepository.GetSubmodelElementByPathValueOnly(
 		t.Context(), server, submodel.ID(), "readings[1]", nil,
 	))(t)
-	smrAssertEqual(t, float64(11), smrNormalized(t, got))
+	assertEqual(t, float64(11), smrNormalized(t, got))
 }
 
 func TestSubmodelValueOnly_PatchSubmodelByIDValueOnly(t *testing.T) {
@@ -1048,8 +1001,8 @@ func TestSubmodelValueOnly_PatchSubmodelByIDValueOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := smrMust(submodelrepository.GetSubmodelByID(t.Context(), server, submodel.ID(), nil))(t)
-	smrAssertEqual(t, smrJsonable(t, patched), smrJsonable(t, got))
+	got := mustValue(submodelrepository.GetSubmodelByID(t.Context(), server, submodel.ID(), nil))(t)
+	assertEqual(t, smrJsonable(t, patched), smrJsonable(t, got))
 }
 
 func TestSubmodelValueOnly_PatchSubmodelElementByPathValueOnly(t *testing.T) {
@@ -1063,8 +1016,8 @@ func TestSubmodelValueOnly_PatchSubmodelElementByPathValueOnly(t *testing.T) {
 	}
 
 	expected := smrValueSubmodel(submodel.ID(), *submodel.IDShort(), "1", "30")
-	got := smrMust(submodelrepository.GetSubmodelByID(t.Context(), server, submodel.ID(), nil))(t)
-	smrAssertEqual(t, smrJsonable(t, expected), smrJsonable(t, got))
+	got := mustValue(submodelrepository.GetSubmodelByID(t.Context(), server, submodel.ID(), nil))(t)
+	assertEqual(t, smrJsonable(t, expected), smrJsonable(t, got))
 }
 
 func TestSubmodelValueOnly_LevelCoreOfASubmodel(t *testing.T) {
@@ -1073,27 +1026,27 @@ func TestSubmodelValueOnly_LevelCoreOfASubmodel(t *testing.T) {
 	// NOTE (mristin):
 	// The annex "SerializationModifier Examples" of Part 2 gives
 	// {"RotationSpeed": {}} for a submodel with a single collection.
-	got := smrMust(submodelrepository.GetSubmodelByIDValueOnly(t.Context(), server, submodel.ID(),
+	got := mustValue(submodelrepository.GetSubmodelByIDValueOnly(t.Context(), server, submodel.ID(),
 		&submodelrepository.GetSubmodelByIDValueOnlyOptions{Level: new(types.LevelCore)}))(t)
-	smrAssertEqual(t, smrValueOnly(t, smrCore(submodel)), smrNormalized(t, got))
+	assertEqual(t, smrValueOnly(t, smrCore(submodel)), smrNormalized(t, got))
 }
 
 func TestSubmodelValueOnly_LevelCoreOfAListing(t *testing.T) {
 	server, submodel := smrWithValueSubmodel(t)
 
-	page := smrMust(submodelrepository.GetAllSubmodelsValueOnly(t.Context(), server,
+	page := mustValue(submodelrepository.GetAllSubmodelsValueOnly(t.Context(), server,
 		&submodelrepository.GetAllSubmodelsValueOnlyOptions{
 			IDShort: submodel.IDShort(), Level: new(types.LevelCore),
 		}))(t)
-	smrAssertEqual(t, []any{smrValueOnly(t, smrCore(submodel))}, smrNormalized(t, page.Result()))
+	assertEqual(t, []any{smrValueOnly(t, smrCore(submodel))}, smrNormalized(t, page.Result()))
 }
 
 func TestSubmodelValueOnly_LevelCoreOfAnElement(t *testing.T) {
 	server, submodel := smrWithValueSubmodel(t)
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPathValueOnly(t.Context(), server, submodel.ID(),
+	got := mustValue(submodelrepository.GetSubmodelElementByPathValueOnly(t.Context(), server, submodel.ID(),
 		"motor", &submodelrepository.GetSubmodelElementByPathValueOnlyOptions{Level: new(types.LevelCore)}))(t)
-	smrAssertEqual(t,
+	assertEqual(t,
 		map[string]any{"temperature": float64(20), "gearbox": map[string]any{}},
 		smrNormalized(t, got),
 	)
@@ -1127,8 +1080,8 @@ func TestSubmodelValueOnly_OmitsTheElementsWithoutAValue(t *testing.T) {
 	})
 	smrPost(t, server, submodel)
 
-	got := smrMust(submodelrepository.GetSubmodelByIDValueOnly(t.Context(), server, submodel.ID(), nil))(t)
-	smrAssertEqual(t,
+	got := mustValue(submodelrepository.GetSubmodelByIDValueOnly(t.Context(), server, submodel.ID(), nil))(t)
+	assertEqual(t,
 		map[string]any{
 			"speed":  float64(1),
 			"range":  map[string]any{"min": float64(1)},
@@ -1158,8 +1111,8 @@ func TestSubmodelValueOnly_OfAnEmptyCollection(t *testing.T) {
 	})
 	smrPost(t, server, submodel)
 
-	got := smrMust(submodelrepository.GetSubmodelByIDValueOnly(t.Context(), server, submodel.ID(), nil))(t)
-	smrAssertEqual(t, smrValueOnly(t, submodel), smrNormalized(t, got))
+	got := mustValue(submodelrepository.GetSubmodelByIDValueOnly(t.Context(), server, submodel.ID(), nil))(t)
+	assertEqual(t, smrValueOnly(t, submodel), smrNormalized(t, got))
 }
 
 // smrPaths are the ID-short paths of all the elements of smrSubmodel.
@@ -1182,9 +1135,9 @@ func smrModelReference(submodelIdentifier string, keys ...types.IKey) types.IRef
 }
 
 func TestSubmodelReferenceAndPath_GetAllSubmodelElementsReferenceInPages(t *testing.T) {
-	server, submodelIdentifier := smrWithSubmodel(t, new(smrUniqueIDShort()))
+	server, submodelIdentifier := smrWithSubmodel(t, new(uniqueIDShort("submodel")))
 
-	references := smrCollect(t, client.All(func(cursor *string) (types.IGetReferencesResult, error) {
+	references := collect(t, client.All(func(cursor *string) (types.IGetReferencesResult, error) {
 		return submodelrepository.GetAllSubmodelElementsReference(t.Context(), server, submodelIdentifier,
 			&submodelrepository.GetAllSubmodelElementsReferenceOptions{Limit: new(2), Cursor: cursor})
 	}))
@@ -1193,17 +1146,17 @@ func TestSubmodelReferenceAndPath_GetAllSubmodelElementsReferenceInPages(t *test
 		key := reference.Keys()[1]
 		got = append(got, stringification.MustKeyTypesToString(key.Type())+" "+key.Value())
 	}
-	smrAssertEqual(t, smrSorted([]string{
+	assertEqual(t, sorted(
 		"SubmodelElementCollection motor",
 		"SubmodelElementList readings",
 		"Property speed",
-	}), smrSorted(got))
+	), sorted(got...))
 }
 
 func TestSubmodelReferenceAndPath_GetSubmodelElementByPathReference(t *testing.T) {
-	server, submodelIdentifier := smrWithSubmodel(t, new(smrUniqueIDShort()))
+	server, submodelIdentifier := smrWithSubmodel(t, new(uniqueIDShort("submodel")))
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPathReference(
+	got := mustValue(submodelrepository.GetSubmodelElementByPathReference(
 		t.Context(), server, submodelIdentifier, "motor.gearbox.ratio",
 	))(t)
 	expected := smrModelReference(
@@ -1212,16 +1165,16 @@ func TestSubmodelReferenceAndPath_GetSubmodelElementByPathReference(t *testing.T
 		types.NewKey(types.KeyTypesSubmodelElementCollection, "gearbox"),
 		types.NewKey(types.KeyTypesProperty, "ratio"),
 	)
-	smrAssertEqual(t, smrJsonable(t, expected), smrJsonable(t, got))
+	assertEqual(t, smrJsonable(t, expected), smrJsonable(t, got))
 }
 
 func TestSubmodelReferenceAndPath_GetReferenceToAnItemOfAList(t *testing.T) {
-	server, submodelIdentifier := smrWithSubmodel(t, new(smrUniqueIDShort()))
+	server, submodelIdentifier := smrWithSubmodel(t, new(uniqueIDShort("submodel")))
 
 	// NOTE (mristin):
 	// Part 1 gives the example "(SubmodelElementList)Documents,
 	// (SubmodelElementCollection)0, ..." of a valid model reference.
-	got := smrMust(submodelrepository.GetSubmodelElementByPathReference(
+	got := mustValue(submodelrepository.GetSubmodelElementByPathReference(
 		t.Context(), server, submodelIdentifier, "readings[1]",
 	))(t)
 	expected := smrModelReference(
@@ -1229,47 +1182,47 @@ func TestSubmodelReferenceAndPath_GetReferenceToAnItemOfAList(t *testing.T) {
 		types.NewKey(types.KeyTypesSubmodelElementList, "readings"),
 		types.NewKey(types.KeyTypesProperty, "1"),
 	)
-	smrAssertEqual(t, smrJsonable(t, expected), smrJsonable(t, got))
+	assertEqual(t, smrJsonable(t, expected), smrJsonable(t, got))
 }
 
 func TestSubmodelReferenceAndPath_GetSubmodelByIDPath(t *testing.T) {
-	server, submodelIdentifier := smrWithSubmodel(t, new(smrUniqueIDShort()))
+	server, submodelIdentifier := smrWithSubmodel(t, new(uniqueIDShort("submodel")))
 
-	got := smrMust(submodelrepository.GetSubmodelByIDPath(t.Context(), server, submodelIdentifier, nil))(t)
-	smrAssertEqual(t, smrPaths, smrSorted(got))
+	got := mustValue(submodelrepository.GetSubmodelByIDPath(t.Context(), server, submodelIdentifier, nil))(t)
+	assertEqual(t, smrPaths, sorted(got...))
 }
 
 func TestSubmodelReferenceAndPath_GetSubmodelByIDPathWithLevelCore(t *testing.T) {
-	server, submodelIdentifier := smrWithSubmodel(t, new(smrUniqueIDShort()))
+	server, submodelIdentifier := smrWithSubmodel(t, new(uniqueIDShort("submodel")))
 
-	got := smrMust(submodelrepository.GetSubmodelByIDPath(t.Context(), server, submodelIdentifier,
+	got := mustValue(submodelrepository.GetSubmodelByIDPath(t.Context(), server, submodelIdentifier,
 		&submodelrepository.GetSubmodelByIDPathOptions{Level: new(types.LevelCore)}))(t)
-	smrAssertEqual(t, []string{"motor", "readings", "speed"}, smrSorted(got))
+	assertEqual(t, []string{"motor", "readings", "speed"}, sorted(got...))
 }
 
 func TestSubmodelReferenceAndPath_GetAllSubmodelsPathWithIDShort(t *testing.T) {
-	idShort := smrUniqueIDShort()
+	idShort := uniqueIDShort("submodel")
 	server, _ := smrWithSubmodel(t, &idShort)
 
-	page := smrMust(submodelrepository.GetAllSubmodelsPath(t.Context(), server,
+	page := mustValue(submodelrepository.GetAllSubmodelsPath(t.Context(), server,
 		&submodelrepository.GetAllSubmodelsPathOptions{IDShort: &idShort}))(t)
-	smrAssertEqual(t, smrPaths, smrSorted(page.Result()))
+	assertEqual(t, smrPaths, sorted(page.Result()...))
 }
 
 func TestSubmodelReferenceAndPath_GetAllSubmodelElementsPathInPages(t *testing.T) {
-	server, submodelIdentifier := smrWithSubmodel(t, new(smrUniqueIDShort()))
+	server, submodelIdentifier := smrWithSubmodel(t, new(uniqueIDShort("submodel")))
 
-	got := smrCollect(t, client.All(func(cursor *string) (types.IGetPathItemsResult, error) {
+	got := collect(t, client.All(func(cursor *string) (types.IGetPathItemsResult, error) {
 		return submodelrepository.GetAllSubmodelElementsPath(t.Context(), server, submodelIdentifier,
 			&submodelrepository.GetAllSubmodelElementsPathOptions{Limit: new(3), Cursor: cursor})
 	}))
-	smrAssertEqual(t, smrPaths, smrSorted(got))
+	assertEqual(t, smrPaths, sorted(got...))
 }
 
 func TestSubmodelReferenceAndPath_GetSubmodelElementByPathPath(t *testing.T) {
-	server, submodelIdentifier := smrWithSubmodel(t, new(smrUniqueIDShort()))
+	server, submodelIdentifier := smrWithSubmodel(t, new(uniqueIDShort("submodel")))
 
-	got := smrMust(submodelrepository.GetSubmodelElementByPathPath(
+	got := mustValue(submodelrepository.GetSubmodelElementByPathPath(
 		t.Context(), server, submodelIdentifier, "motor", nil,
 	))(t)
 	var expected []string
@@ -1278,28 +1231,28 @@ func TestSubmodelReferenceAndPath_GetSubmodelElementByPathPath(t *testing.T) {
 			expected = append(expected, path)
 		}
 	}
-	smrAssertEqual(t, expected, smrSorted(got))
+	assertEqual(t, expected, sorted(got...))
 }
 
 func TestSubmodelReferenceAndPath_GetSubmodelElementByPathPathWithLevelCore(t *testing.T) {
-	server, submodelIdentifier := smrWithSubmodel(t, new(smrUniqueIDShort()))
+	server, submodelIdentifier := smrWithSubmodel(t, new(uniqueIDShort("submodel")))
 
 	// NOTE (mristin):
 	// The annex "SerializationModifier Examples" of Part 2 gives
 	// ["RotationSpeed", "RotationSpeed.MaxRotationSpeed"] for a collection.
-	got := smrMust(submodelrepository.GetSubmodelElementByPathPath(t.Context(), server, submodelIdentifier,
+	got := mustValue(submodelrepository.GetSubmodelElementByPathPath(t.Context(), server, submodelIdentifier,
 		"motor", &submodelrepository.GetSubmodelElementByPathPathOptions{Level: new(types.LevelCore)}))(t)
-	smrAssertEqual(t, []string{"motor", "motor.gearbox", "motor.temperature"}, smrSorted(got))
+	assertEqual(t, []string{"motor", "motor.gearbox", "motor.temperature"}, sorted(got...))
 }
 
 func TestSubmodelReferenceAndPath_MissingElementIsNotFound(t *testing.T) {
-	server, submodelIdentifier := smrWithSubmodel(t, new(smrUniqueIDShort()))
+	server, submodelIdentifier := smrWithSubmodel(t, new(uniqueIDShort("submodel")))
 
 	_, err := submodelrepository.GetSubmodelElementByPathReference(t.Context(), server, submodelIdentifier, "nothing")
-	smrAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 
 	_, err = submodelrepository.GetSubmodelElementByPathPath(t.Context(), server, submodelIdentifier, "nothing", nil)
-	smrAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 // smrWithFile creates a submodel with an empty file element "manual" and
@@ -1347,17 +1300,17 @@ func TestSubmodelFiles_UploadAndDownloadBytes(t *testing.T) {
 			FileName: new("manual.pdf"), ContentType: new("application/pdf"),
 		})
 
-	download := smrMust(submodelrepository.GetFileByPath(t.Context(), server, submodelIdentifier, "manual"))(t)
+	download := mustValue(submodelrepository.GetFileByPath(t.Context(), server, submodelIdentifier, "manual"))(t)
 	defer download.Close()
-	smrAssertEqual(t, "application/pdf", download.ContentType)
-	smrAssertEqual(t, "manual.pdf", download.FileName)
+	assertEqual(t, "application/pdf", download.ContentType)
+	assertEqual(t, "manual.pdf", download.FileName)
 	var destination bytes.Buffer
 	if _, err := io.Copy(&destination, download); err != nil {
 		t.Fatal(err)
 	}
-	smrAssertEqual(t, "%PDF-1.4 manual", destination.String())
+	assertEqual(t, "%PDF-1.4 manual", destination.String())
 
-	element := smrMust(submodelrepository.GetSubmodelElementByPath(
+	element := mustValue(submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "manual", nil,
 	))(t)
 	if file, ok := element.(types.IFile); !ok || file.Value() == nil {
@@ -1388,7 +1341,7 @@ func TestSubmodelFiles_UploadAFileLargerThanAChunk(t *testing.T) {
 	smrPutFile(t, server, submodelIdentifier, file,
 		&submodelrepository.PutFileByPathOptions{FileName: new("large.bin")})
 
-	got := smrMust(smrDownload(t, server, submodelIdentifier, "manual"))(t)
+	got := mustValue(smrDownload(t, server, submodelIdentifier, "manual"))(t)
 	if !bytes.Equal(content, got) {
 		t.Fatalf("Expected the %d bytes uploaded, got %d different bytes", len(content), len(got))
 	}
@@ -1406,7 +1359,7 @@ func TestSubmodelFiles_CopyThroughATemporaryFile(t *testing.T) {
 	}
 	defer buffer.Close()
 
-	download := smrMust(submodelrepository.GetFileByPath(t.Context(), server, submodelIdentifier, "manual"))(t)
+	download := mustValue(submodelrepository.GetFileByPath(t.Context(), server, submodelIdentifier, "manual"))(t)
 	_, err = io.Copy(buffer, download)
 	_ = download.Close()
 	if err != nil {
@@ -1419,7 +1372,7 @@ func TestSubmodelFiles_CopyThroughATemporaryFile(t *testing.T) {
 	smrPutFile(t, server, submodelIdentifier, buffer,
 		&submodelrepository.PutFileByPathOptions{FileName: new("copy.txt")})
 
-	smrAssertEqual(t, "original", string(smrMust(smrDownload(t, server, submodelIdentifier, "manual"))(t)))
+	assertEqual(t, "original", string(mustValue(smrDownload(t, server, submodelIdentifier, "manual"))(t)))
 }
 
 func TestSubmodelFiles_FileNameWithNonASCIICharacters(t *testing.T) {
@@ -1430,16 +1383,16 @@ func TestSubmodelFiles_FileNameWithNonASCIICharacters(t *testing.T) {
 			FileName: new("résumé 1.txt"), ContentType: new("text/plain"),
 		})
 
-	download := smrMust(submodelrepository.GetFileByPath(t.Context(), server, submodelIdentifier, "manual"))(t)
+	download := mustValue(submodelrepository.GetFileByPath(t.Context(), server, submodelIdentifier, "manual"))(t)
 	defer download.Close()
-	smrAssertEqual(t, "résumé 1.txt", download.FileName)
+	assertEqual(t, "résumé 1.txt", download.FileName)
 }
 
 func TestSubmodelFiles_UploadWithoutAFileName(t *testing.T) {
 	server, submodelIdentifier := smrWithFile(t)
 
 	smrPutFile(t, server, submodelIdentifier, bytes.NewReader([]byte("content")), nil)
-	smrAssertEqual(t, "content", string(smrMust(smrDownload(t, server, submodelIdentifier, "manual"))(t)))
+	assertEqual(t, "content", string(mustValue(smrDownload(t, server, submodelIdentifier, "manual"))(t)))
 }
 
 func TestSubmodelFiles_DeleteFileByPath(t *testing.T) {
@@ -1451,7 +1404,7 @@ func TestSubmodelFiles_DeleteFileByPath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	element := smrMust(submodelrepository.GetSubmodelElementByPath(
+	element := mustValue(submodelrepository.GetSubmodelElementByPath(
 		t.Context(), server, submodelIdentifier, "manual", nil,
 	))(t)
 	if file, ok := element.(types.IFile); !ok || file.Value() != nil {
@@ -1459,17 +1412,17 @@ func TestSubmodelFiles_DeleteFileByPath(t *testing.T) {
 	}
 
 	_, err := smrDownload(t, server, submodelIdentifier, "manual")
-	smrAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestSubmodelFiles_ElementWhichIsNotAFile(t *testing.T) {
 	server, submodelIdentifier := smrWithFile(t)
 
 	_, err := smrDownload(t, server, submodelIdentifier, "speed")
-	smrAssertIs(t, err, client.ErrMethodNotAllowed)
+	assertIs(t, err, client.ErrMethodNotAllowed)
 
 	err = submodelrepository.PutFileByPath(
 		t.Context(), server, submodelIdentifier, "speed", bytes.NewReader([]byte("content")), nil,
 	)
-	smrAssertIs(t, err, client.ErrMethodNotAllowed)
+	assertIs(t, err, client.ErrMethodNotAllowed)
 }

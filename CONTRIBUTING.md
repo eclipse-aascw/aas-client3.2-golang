@@ -38,6 +38,13 @@ go generate ./...
 go test ./...
 ```
 
+CI also runs [golangci-lint](https://golangci-lint.run/) with the
+configuration in [.golangci.yml](.golangci.yml):
+
+```bash
+golangci-lint run ./...
+```
+
 `gofmt` should print nothing, and `go generate` should leave no changes
 (`git diff`): it regenerates the list of the functions for the conformance
 check, the functions of the profiles,
