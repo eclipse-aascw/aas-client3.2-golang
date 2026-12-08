@@ -12,6 +12,12 @@
 //
 //	go run ./internal/livetests/runner
 //
+// The tests of authentication (oidc_test.go) run against another target, with
+// Keycloak as the identity provider, and are skipped unless the variables
+// AAS_CLIENT3_2_LIVE_OIDC_… are set:
+//
+//	go run ./internal/livetests/runner -target basyx-go-oidc
+//
 // The package holds only tests; this file gives it a non-test file, so that
 // the tools which build the package do not complain.
 package livetests

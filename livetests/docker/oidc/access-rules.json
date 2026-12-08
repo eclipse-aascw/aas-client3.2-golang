@@ -1,0 +1,24 @@
+{
+  "AllAccessPermissionRules": {
+    "DEFATTRIBUTES": [
+      { "name": "anonymous", "attributes": [{ "GLOBAL": "ANONYMOUS" }] },
+      { "name": "client", "attributes": [{ "CLAIM": "azp" }] }
+    ],
+    "DEFOBJECTS": [
+      { "name": "description", "objects": [{ "ROUTE": "/description" }] },
+      { "name": "submodels", "objects": [{ "ROUTE": "/submodels" }, { "ROUTE": "/submodels/*" }] }
+    ],
+    "DEFACLS": [
+      { "name": "anonymous_read", "acl": { "USEATTRIBUTES": "anonymous", "RIGHTS": ["READ"], "ACCESS": "ALLOW" } },
+      { "name": "client_all", "acl": { "USEATTRIBUTES": "client", "RIGHTS": ["ALL"], "ACCESS": "ALLOW" } }
+    ],
+    "rules": [
+      { "USEACL": "anonymous_read", "USEOBJECTS": ["description"], "FORMULA": { "$boolean": true } },
+      {
+        "USEACL": "client_all",
+        "USEOBJECTS": ["submodels"],
+        "FORMULA": { "$eq": [{ "$attribute": { "CLAIM": "azp" } }, { "$strVal": "aas-client-live-tests" }] }
+      }
+    ]
+  }
+}

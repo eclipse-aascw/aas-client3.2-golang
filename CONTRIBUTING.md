@@ -64,12 +64,34 @@ pip install -r _dev_scripts/requirements.txt
 python3 _dev_scripts/openapi_to_json.py
 ```
 
+The packages which parse the responses of the servers or serialize the
+values of the users have fuzz tests (`Fuzz…` in `fuzz_test.go`), which check
+properties such as round trips. `go test ./...` runs their seed corpora and
+the inputs in `testdata/fuzz/`; fuzz a single target with:
+
+```bash
+go test -run='^$' -fuzz='^FuzzUnmarshalMarshal$' -fuzztime=2m ./internal/jsonbody/
+```
+
+A failing input is written to `testdata/fuzz/FuzzXxx/` of the package; commit
+it with the fix, so that it stays a regression test. CI fuzzes every target
+for 30 seconds on the pushes to `main`.
+
 The live tests in `livetests/` run the client against real servers in
 Docker. They are skipped unless their environment variables are set; this
 starts Eclipse BaSyx Go, runs them and stops the servers:
 
 ```bash
 go run ./internal/livetests/runner
+```
+
+The tests of authentication run against another target, the Submodel
+Repository of BaSyx Go with access control behind a reverse proxy, with
+Keycloak as the identity provider (`livetests/docker/docker-compose.oidc.yml`).
+The runner generates a throwaway client secret on every start:
+
+```bash
+go run ./internal/livetests/runner -target basyx-go-oidc
 ```
 
 ## Licensing

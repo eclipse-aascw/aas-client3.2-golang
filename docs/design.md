@@ -1030,7 +1030,10 @@ them. This spares the users writing the ValueOnly serialization by hand, which
 is easy to get wrong (`"5"` instead of `5` for an `xs:int`). The client
 returns an error matching `client.ErrInvalidArgument` before sending anything
 if an instance has no ValueOnly serialization (an operation or a capability),
-or if a value can not be represented in JSON (an `xs:double` of `INF`, an
+if a number or a boolean is not valid for its value type as aas-core3.2
+verifies it (such as `0x1p4` or `1e3` for an `xs:decimal`, or `200` for an
+`xs:byte`; `strconv` would read them), or if a value can not be represented
+in JSON (an `xs:double` of `INF`, an
 integer out of the safe range, or an `xs:decimal` with a fraction which a
 `float64` does not represent exactly, such as `12345678901234567.89`, which
 would otherwise be rounded silently).
@@ -1041,7 +1044,10 @@ of Part 1, the OpenAPI of Part 2, and [Eclipse BaSyx Go components][basyx-go]
 where they are silent. In particular, the elements without a value are left
 out, except in a submodel element list, where they are `null` so that the
 indices are the same as in the normal serialization, and the integral numbers
-are written without a fraction (`5`, not `5.0`). Both clients serialize the
+are written without a fraction (`5`, not `5.0`) if they are safe integers; an
+integral `xs:double` beyond them, such as `9007199254740992`, keeps its
+fraction (`9007199254740992.0`), since Part 1 limits the integers to the safe
+range. Both clients serialize the
 same instances to the same bytes; the shared golden files check this.
 
 **Specific asset IDs.** Part 1 and Part 2 disagree on the specific asset IDs
@@ -1845,10 +1851,29 @@ are set:
   getting-started test runs the examples of the README against the servers;
   the unit tests run the same example against a fake server (see
   [Documentation](#documentation)).
-  A configuration with Keycloak, OIDC and ABAC (obtaining a token with the
-  client credentials flow, 403 for missing permissions, expired tokens
-  followed by a refresh and a retry) follows together with the Python
-  client, which does not have it yet either.
+* The target `basyx-go-oidc` (`docker-compose.oidc.yml`) runs the tests of
+  authentication (`livetests/oidc_test.go`): the Submodel Repository of BaSyx
+  Go with ABAC, which checks the JWT access tokens itself (signature, expiry
+  and audience, against the keys of the issuers in its trustlist), behind an
+  nginx reverse proxy, with Keycloak as the identity provider. The tests copy
+  the recipe of [Token Revocation](#token-revocation), which must stay the
+  same as here, and obtain the tokens with the client credentials flow over
+  `net/http`, since the module does not depend on `golang.org/x/oauth2`. They
+  check that:
+  * a token is accepted, a forged one gives 401, and a request without a
+    token is denied (BaSyx Go treats it as anonymous, and its access rules
+    deny it with 403; a server without anonymous access answers 401),
+  * the download of a `File` element whose value is an external URL, which
+    BaSyx Go redirects (302) to another origin of the proxy, reaches that
+    origin without the token, and
+  * after a real expiry (Keycloak issues the tokens of the test client for 5
+    seconds), a GET and a PUT get 401, the provider is asked for a new token,
+    and the retry succeeds.
+
+  The runner generates the client secret on every start, and Keycloak
+  substitutes it in the realm on import, so no secret is in the repository.
+  The tests are skipped unless the variables `AAS_CLIENT3_2_LIVE_OIDC_…` are
+  set; the other live tests do not run against this target.
 
 The live tests run on a developer's machine whenever deemed necessary.
 

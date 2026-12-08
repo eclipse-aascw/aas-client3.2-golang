@@ -62,6 +62,12 @@ func HandleFromLocation(location string, statusSegment string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("expected the handle to be URL-encoded: %w", err)
 	}
+
+	// NOTE: Such a handle could not be sent back (see EncodeHandleID); the
+	// server is at fault, not the users.
+	if handleID == "." || handleID == ".." {
+		return "", fmt.Errorf("expected a handle which is a path segment, but got %q in: %q", handleID, location)
+	}
 	return handleID, nil
 }
 

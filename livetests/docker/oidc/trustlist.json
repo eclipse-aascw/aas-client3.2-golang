@@ -1,0 +1,6 @@
+[
+  {
+    "issuer": "http://keycloak:8080/realms/aas-client-live-tests",
+    "audience": "basyx-submodel-repository"
+  }
+]
