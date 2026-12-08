@@ -46,6 +46,7 @@ import (
 	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/stringification"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
+	"github.com/eclipse-aascw/aas-core3.2-golang/verification"
 )
 
 // maxSafeInteger is the largest integer which a float64 represents exactly,
@@ -167,11 +168,18 @@ func primitive(value string, valueType types.DataTypeDefXSD) (any, error) {
 		types.DataTypeDefXSDUnsignedByte,
 		types.DataTypeDefXSDNonPositiveInteger,
 		types.DataTypeDefXSDNegativeInteger:
+		if err := checkLexical(value, valueType); err != nil {
+			return nil, err
+		}
 		return integer(value)
 
 	case types.DataTypeDefXSDDecimal,
 		types.DataTypeDefXSDDouble,
 		types.DataTypeDefXSDFloat:
+		if err := checkLexical(value, valueType); err != nil {
+			return nil, err
+		}
+
 		// NOTE: JSON does not distinguish 5 from 5.0. We nevertheless write
 		// the integral decimals as integers, so that also the servers which
 		// read the numbers by their lexical form accept them.
@@ -198,6 +206,17 @@ func primitive(value string, valueType types.DataTypeDefXSD) (any, error) {
 	default:
 		return value, nil
 	}
+}
+
+// checkLexical refuses a number which is not valid for its type, since
+// strconv is more lenient than XSD: it reads 0x1p4 and 1e3 as an xs:decimal,
+// and 200 as an xs:byte.
+func checkLexical(value string, valueType types.DataTypeDefXSD) error {
+	if !verification.ValueConsistentWithXSDType(value, valueType) {
+		name, _ := stringification.DataTypeDefXSDToString(valueType)
+		return fmt.Errorf("expected a valid %s, but got: %q", name, value)
+	}
+	return nil
 }
 
 // sameDecimal tells whether number, as written to JSON, has the value of the

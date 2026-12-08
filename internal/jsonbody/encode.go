@@ -30,8 +30,9 @@ type Object []Member
 //   - the members of a map of aas-core3.2 are ordered as aas-core3.2 writes
 //     them, the members of an [Object] keep their order, and the other maps
 //     are ordered by their keys,
-//   - the integral numbers are written without a fraction (5, not 5.0),
-//     the others as the shortest representation which Python gives, and
+//   - the integral numbers in the range of the safe integers are written
+//     without a fraction (5, not 5.0), the others as the shortest
+//     representation which Python gives, and
 //   - if ensureASCII is set, all the characters beyond ASCII are escaped,
 //     as json.dumps does by default.
 //
@@ -111,14 +112,18 @@ func write(buffer *bytes.Buffer, value any, ensureASCII bool) error {
 	return nil
 }
 
-// FormatFloat writes value as a JSON number: an integral number without
-// a fraction, and the others as repr of Python does.
+// FormatFloat writes value as a JSON number: an integral number in the range
+// of the safe integers without a fraction, and the others as repr of Python
+// does.
+//
+// An integral number beyond 2^53 - 1, such as 9007199254740992.0, keeps its
+// fraction, since Part 1 and [Unmarshal] refuse such integers.
 func FormatFloat(value float64) (string, error) {
 	if math.IsNaN(value) || math.IsInf(value, 0) {
 		return "", fmt.Errorf("the number %v can not be represented in JSON", value)
 	}
 
-	if value == math.Trunc(value) && math.Abs(value) < 1e16 {
+	if value == math.Trunc(value) && math.Abs(value) <= maxSafeInteger {
 		return strconv.FormatInt(int64(value), 10), nil
 	}
 
