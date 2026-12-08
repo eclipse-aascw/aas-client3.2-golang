@@ -1043,12 +1043,14 @@ the Python client: the prose, the data type to value mapping and the examples
 of Part 1, the OpenAPI of Part 2, and [Eclipse BaSyx Go components][basyx-go]
 where they are silent. In particular, the elements without a value are left
 out, except in a submodel element list, where they are `null` so that the
-indices are the same as in the normal serialization, and the integral numbers
-are written without a fraction (`5`, not `5.0`) if they are safe integers; an
-integral `xs:double` beyond them, such as `9007199254740992`, keeps its
-fraction (`9007199254740992.0`), since Part 1 limits the integers to the safe
-range. Both clients serialize the
-same instances to the same bytes; the shared golden files check this.
+indices are the same as in the normal serialization. The integers, and the
+`xs:decimal`s without a fraction in their lexical form, are written without
+one (`5`); the other numbers, every `xs:double` and `xs:float` and the
+`xs:decimal`s with a fraction, are written as Python writes a float, with a
+fraction also if they are integral (`5.0`, `9007199254740992.0`, `1e+16`),
+since the Python client holds them as floats. Both clients serialize the same
+instances to the same bytes; the shared golden files and a table of the bytes
+of `json.dumps` of Python check this.
 
 **Specific asset IDs.** Part 1 and Part 2 disagree on the specific asset IDs
 of an entity. The prose of Part 1 keeps them in the ValueOnly serialization as
