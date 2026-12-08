@@ -167,7 +167,7 @@ func GetSubmodelElementByPath(
 ) (types.ISubmodelElement, error) {
 	c := check.Begin(ctx, server, "submodel.GetSubmodelElementByPath")
 	o := check.Options(options)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.Do(c, func(s client.Server) (types.ISubmodelElement, error) {
 		return submodel.GetSubmodelElementByPath(ctx, s, idShortPath, options)
 	}, func(x *check.Exchange, got types.ISubmodelElement) {
@@ -186,7 +186,7 @@ func PostSubmodelElementByPath(
 	submodelElement types.ISubmodelElement,
 ) (types.ISubmodelElement, error) {
 	c := check.Begin(ctx, server, "submodel.PostSubmodelElementByPath")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("submodelElement", submodelElement)
 	check.Freeze(c, "submodelElement", submodelElement)
 	return check.Do(c, func(s client.Server) (types.ISubmodelElement, error) {
@@ -207,7 +207,7 @@ func PutSubmodelElementByPath(
 	submodelElement types.ISubmodelElement,
 ) error {
 	c := check.Begin(ctx, server, "submodel.PutSubmodelElementByPath")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("submodelElement", submodelElement)
 	c.IDShortOfPath(idShortPath, submodelElement)
 	check.Freeze(c, "submodelElement", submodelElement)
@@ -229,7 +229,7 @@ func PatchSubmodelElementByPath(
 	submodelElement types.ISubmodelElement,
 ) error {
 	c := check.Begin(ctx, server, "submodel.PatchSubmodelElementByPath")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("submodelElement", submodelElement)
 	c.IDShortOfPath(idShortPath, submodelElement)
 	check.Freeze(c, "submodelElement", submodelElement)
@@ -247,7 +247,7 @@ func DeleteSubmodelElementByPath(
 	idShortPath string,
 ) error {
 	c := check.Begin(ctx, server, "submodel.DeleteSubmodelElementByPath")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.DoNone(c, func(s client.Server) error {
 		return submodel.DeleteSubmodelElementByPath(ctx, s, idShortPath)
 	}, nil)
@@ -263,7 +263,7 @@ func GetSubmodelElementByPathMetadata(
 	idShortPath string,
 ) (types.ISubmodelElementMetadata, error) {
 	c := check.Begin(ctx, server, "submodel.GetSubmodelElementByPathMetadata")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.Do(c, func(s client.Server) (types.ISubmodelElementMetadata, error) {
 		return submodel.GetSubmodelElementByPathMetadata(ctx, s, idShortPath)
 	}, func(x *check.Exchange, got types.ISubmodelElementMetadata) {
@@ -282,7 +282,7 @@ func PatchSubmodelElementByPathMetadata(
 	submodelElementMetadata types.ISubmodelElementMetadata,
 ) error {
 	c := check.Begin(ctx, server, "submodel.PatchSubmodelElementByPathMetadata")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("submodelElementMetadata", submodelElementMetadata)
 	c.IDShortOfPath(idShortPath, submodelElementMetadata)
 	check.Freeze(c, "submodelElementMetadata", submodelElementMetadata)
@@ -306,7 +306,7 @@ func GetSubmodelElementByPathValueOnly(
 	options *GetSubmodelElementByPathValueOnlyOptions,
 ) (types.JsonValue, error) {
 	c := check.Begin(ctx, server, "submodel.GetSubmodelElementByPathValueOnly")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.Do(c, func(s client.Server) (types.JsonValue, error) {
 		return submodel.GetSubmodelElementByPathValueOnly(ctx, s, idShortPath, options)
 	}, func(x *check.Exchange, got types.JsonValue) {
@@ -329,7 +329,7 @@ func PatchSubmodelElementByPathValueOnly(
 	submodelElement types.ISubmodelElement,
 ) error {
 	c := check.Begin(ctx, server, "submodel.PatchSubmodelElementByPathValueOnly")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("submodelElement", submodelElement)
 	c.IDShortOfPath(idShortPath, submodelElement)
 	c.ValueOnlySerializable("submodelElement", submodelElement)
@@ -349,7 +349,7 @@ func GetSubmodelElementByPathReference(
 	idShortPath string,
 ) (types.IReference, error) {
 	c := check.Begin(ctx, server, "submodel.GetSubmodelElementByPathReference")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.Do(c, func(s client.Server) (types.IReference, error) {
 		return submodel.GetSubmodelElementByPathReference(ctx, s, idShortPath)
 	}, func(x *check.Exchange, got types.IReference) {
@@ -373,7 +373,7 @@ func GetSubmodelElementByPathPath(
 ) ([]string, error) {
 	c := check.Begin(ctx, server, "submodel.GetSubmodelElementByPathPath")
 	o := check.Options(options)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.Do(c, func(s client.Server) ([]string, error) {
 		return submodel.GetSubmodelElementByPathPath(ctx, s, idShortPath, options)
 	}, func(x *check.Exchange, got []string) {

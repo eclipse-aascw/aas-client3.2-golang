@@ -15,6 +15,15 @@
 //     history, and
 //   - the writes which change a resource only in part stop tracking it.
 //
+// Every write operation (POST, PUT, PATCH or DELETE) of a tracked package
+// must be classified, or else the generation fails: as one of the above, as
+// a query, or as a write which does not change the tracked resource (see
+// [resource]). An unclassified write would leave a resource tracked which the
+// write changes, and the next read of it would be reported as a violation.
+//
+// For every package, the generator also writes a test which calls every
+// function, and checks that it calls the testing client.
+//
 // Run it after changing the functions of the client:
 //
 //	go generate ./testingclient/concurrent
@@ -35,6 +44,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -71,6 +81,11 @@ type resource struct {
 
 	untrack map[string]string
 	bulk    map[string]bulk
+
+	// unaffected are the prefixes of the paths of the writes which change
+	// another resource than the tracked one, such as a submodel through the
+	// shell.
+	unaffected []string
 }
 
 // representation is the representation of a read without options.
@@ -110,8 +125,10 @@ var tracked = map[string]resource{
 			"DeleteSubmodelReference": "aasIdentifier",
 			"PutThumbnail":            "aasIdentifier",
 			"DeleteThumbnail":         "aasIdentifier",
+			"PutSubmodelByID":         "aasIdentifier",
 			"DeleteSubmodelByID":      "aasIdentifier",
 		},
+		unaffected: []string{"/shells/{aasIdentifier}/submodels/{submodelIdentifier}"},
 	},
 	"conceptdescriptionrepository": {
 		kind: "concept description",
@@ -165,9 +182,18 @@ var tracked = map[string]resource{
 	},
 }
 
-// mutatingPrefixes are the prefixes of the operations which change the
-// server.
-var mutatingPrefixes = []string{"Post", "Put", "Patch", "Delete"}
+// implementsPattern matches the line of the doc comment which tells the
+// implemented operation, with its method and path.
+var implementsPattern = regexp.MustCompile(`(?m)^// Implements [^:]+: ([A-Z]+) (\S+)$`)
+
+// isWrite checks that the method changes the server.
+func isWrite(method string) bool {
+	return slices.Contains([]string{"POST", "PUT", "PATCH", "DELETE"}, method)
+}
+
+// queryPrefix is the prefix of the paths of the queries, which Part 2 sends
+// with POST, but which change nothing.
+const queryPrefix = "/query/"
 
 const historyPath = conformance.ModulePath + "/testingclient/concurrent/history"
 
@@ -187,6 +213,12 @@ func PathOf(dir string) string {
 	return path.Join("testingclient/concurrent", dir, path.Base(dir)+".go")
 }
 
+// TestPathOf gives the path of the generated test of the client package in
+// dir, relative to the root of the repository.
+func TestPathOf(dir string) string {
+	return path.Join("testingclient/concurrent", dir, "forward_test.go")
+}
+
 // Generate gives the contents of the generated files by their paths
 // relative to root.
 func Generate(root string) (map[string][]byte, error) {
@@ -201,11 +233,12 @@ func Generate(root string) (map[string][]byte, error) {
 			return nil, pkg.Err
 		}
 		seen[pkg.Name] = true
-		code, err := generatePackage(root, pkg.Dir)
+		code, test, err := generatePackage(root, pkg.Dir)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", pkg.Dir, err)
 		}
 		result[PathOf(pkg.Dir)] = code
+		result[TestPathOf(pkg.Dir)] = test
 	}
 	for name := range tracked {
 		if !seen[name] {
@@ -241,9 +274,12 @@ type generator struct {
 	imports  map[string]string
 	packages []string // package doc comments of the client
 	decls    bytes.Buffer
+
+	unclassified []string // write operations of a tracked package without a classification
+	calls        []string // the calls of the functions for the test, by their names
 }
 
-func generatePackage(root string, dir string) ([]byte, error) {
+func generatePackage(root string, dir string) (code []byte, test []byte, err error) {
 	g := &generator{pkg: path.Base(dir), used: map[string]bool{}, imports: map[string]string{}}
 	if config, ok := tracked[g.pkg]; ok {
 		g.config = &config
@@ -251,7 +287,7 @@ func generatePackage(root string, dir string) ([]byte, error) {
 
 	paths, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(dir), "*.go"))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	slices.Sort(paths)
 	for _, p := range paths {
@@ -259,8 +295,12 @@ func generatePackage(root string, dir string) ([]byte, error) {
 			continue
 		}
 		if err := g.file(p); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
+	}
+	if len(g.unclassified) > 0 {
+		return nil, nil, fmt.Errorf("the write operations %s of the tracked package %s are not classified; "+
+			"add them to the table tracked of the generator", strings.Join(g.unclassified, ", "), g.pkg)
 	}
 
 	if g.config != nil {
@@ -271,12 +311,18 @@ func generatePackage(root string, dir string) ([]byte, error) {
 		names = slices.AppendSeq(names, maps.Keys(g.config.bulk))
 		for _, name := range names {
 			if !g.used[name] {
-				return nil, fmt.Errorf("the tracked function %s is missing", name)
+				return nil, nil, fmt.Errorf("the tracked function %s is missing", name)
 			}
 		}
 	}
 
-	return g.render(dir)
+	if code, err = g.render(dir); err != nil {
+		return nil, nil, err
+	}
+	if test, err = g.renderTest(); err != nil {
+		return nil, nil, err
+	}
+	return code, test, nil
 }
 
 // source is a parsed file of the client.
@@ -406,8 +452,13 @@ func (g *generator) function(s *source, decl *ast.FuncDecl) error {
 	}
 
 	valueType := s.text(decl.Type.Results.List[0].Type.Pos(), decl.Type.Results.List[0].Type.End())
-	body, note := g.body(name, call, onlyError, valueType)
 	doc := s.doc(decl.Doc)
+	var method, operationPath string
+	if match := implementsPattern.FindStringSubmatch(doc); match != nil {
+		method, operationPath = match[1], match[2]
+	}
+	body, note := g.body(name, call, onlyError, valueType, isWrite(method), operationPath)
+	g.calls = append(g.calls, g.testCall(s, decl, onlyError))
 	if note != "" {
 		doc += "//\n" + wrap(note)
 	}
@@ -417,7 +468,9 @@ func (g *generator) function(s *source, decl *ast.FuncDecl) error {
 
 // body gives the body of the function, and the note on the tracking for its
 // doc comment.
-func (g *generator) body(name string, call string, onlyError bool, valueType string) (string, string) {
+func (g *generator) body(
+	name string, call string, onlyError bool, valueType string, write bool, operationPath string,
+) (string, string) {
 	forward := "return " + call
 	c := g.config
 	if c == nil {
@@ -463,19 +516,145 @@ func (g *generator) body(name string, call string, onlyError bool, valueType str
 	}
 
 	identifier, ok := c.untrack[name]
-	if ok {
+	switch {
+	case ok:
 		g.used[name] = true
-	} else if c.untrackAllOthers != "" && slices.ContainsFunc(mutatingPrefixes, func(prefix string) bool {
-		return strings.HasPrefix(name, prefix)
-	}) {
-		identifier, ok = c.untrackAllOthers, true
+	case !write || strings.HasPrefix(operationPath, queryPrefix) ||
+		slices.ContainsFunc(c.unaffected, func(prefix string) bool { return strings.HasPrefix(operationPath, prefix) }):
+		return forward, ""
+	case c.untrackAllOthers != "":
+		identifier = c.untrackAllOthers
+	default:
+		g.unclassified = append(g.unclassified, name)
+		return forward, ""
 	}
-	if ok {
-		return afterwards(fmt.Sprintf("tracking.Untrack(server, %s)", key(identifier))),
-			fmt.Sprintf("The concurrent testing client stops checking the reads of the %s, "+
-				"since the operation changes it only in part.", c.kind)
+	return afterwards(fmt.Sprintf("tracking.Untrack(server, %s)", key(identifier))),
+		fmt.Sprintf("The concurrent testing client stops checking the reads of the %s, "+
+			"since the operation changes it only in part.", c.kind)
+}
+
+// testCall gives the entry of the function in the table of the test: its
+// name, and a call with the zero values of the parameters.
+func (g *generator) testCall(s *source, decl *ast.FuncDecl, onlyError bool) string {
+	var arguments []string
+	for _, field := range decl.Type.Params.List {
+		typeText := s.text(field.Type.Pos(), field.Type.End())
+		if _, variadic := field.Type.(*ast.Ellipsis); variadic {
+			continue
+		}
+		for range field.Names {
+			switch typeText {
+			case "context.Context":
+				arguments = append(arguments, "t.Context()")
+			case "client.Server":
+				arguments = append(arguments, "server")
+			default:
+				arguments = append(arguments, zero(field.Type, typeText))
+			}
+		}
 	}
-	return forward, ""
+	call := fmt.Sprintf("%s(%s)", decl.Name.Name, strings.Join(arguments, ", "))
+	if onlyError {
+		return fmt.Sprintf("{%q, func(server client.Server) error {\nreturn %s\n}},", decl.Name.Name, call)
+	}
+	return fmt.Sprintf("{%q, func(server client.Server) error {\n_, err := %s\nreturn err\n}},", decl.Name.Name, call)
+}
+
+// zero gives the zero value of the type of a parameter.
+func zero(expr ast.Expr, typeText string) string {
+	switch expr := expr.(type) {
+	case *ast.StarExpr, *ast.MapType, *ast.FuncType, *ast.InterfaceType:
+		return "nil"
+	case *ast.ArrayType:
+		if expr.Len == nil {
+			return "nil"
+		}
+	case *ast.SelectorExpr:
+		// The interfaces of aas-core3.2-golang, such as types.ISubmodel, and
+		// io.Reader.
+		if strings.HasPrefix(typeText, "io.") || regexp.MustCompile(`^types\.I[A-Z]`).MatchString(typeText) {
+			return "nil"
+		}
+	}
+	if typeText == "string" {
+		return `""`
+	}
+	return "*new(" + typeText + ")"
+}
+
+// renderTest gives the formatted test of the package.
+func (g *generator) renderTest() ([]byte, error) {
+	code := fmt.Sprintf(`// TestEveryFunctionCallsTheTestingClient checks that every function calls
+// the testing client: called with the zero values, against a server which
+// fails internally, each one gives a violation of its operation, either of
+// a precondition or of the server error, unless the client refuses a nil
+// instance itself.
+func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
+for _, function := range []struct {
+name string
+call func(server client.Server) error
+}{
+%s
+} {
+internalError := golden.JSON(http.StatusInternalServerError, []byte(%s))
+server, _ := golden.NewServer(internalError, internalError)
+server.HTTPClient = history.New(history.Regular).Client(server.HTTPClient)
+var violation *testingclient.ViolationError
+err := function.call(server)
+if errors.Is(err, client.ErrInvalidArgument) {
+continue
+}
+if !errors.As(err, &violation) || violation.Operation != %q+function.name {
+t.Errorf("%%s: expected a violation of the operation, but got: %%v", function.name, err)
+}
+}
+}
+`, strings.Join(g.calls, "\n"), "`{\"messages\": []}`", g.pkg+".")
+
+	imports := map[string]string{
+		"errors":        "errors",
+		"http":          "net/http",
+		"testing":       "testing",
+		"client":        conformance.ModulePath + "/client",
+		"golden":        conformance.ModulePath + "/internal/golden",
+		"testingclient": conformance.ModulePath + "/testingclient",
+		"history":       historyPath,
+	}
+	for name, importPath := range g.imports {
+		if regexp.MustCompile(`\b` + name + `\.`).MatchString(code) {
+			imports[name] = importPath
+		}
+	}
+
+	var out bytes.Buffer
+	out.WriteString(header)
+	fmt.Fprintf(&out, "package %s\n\n", g.pkg)
+	out.WriteString(importBlock(imports))
+	out.WriteString(code)
+	formatted, err := format.Source(out.Bytes())
+	if err != nil {
+		return nil, fmt.Errorf("%w\n%s", err, out.String())
+	}
+	return formatted, nil
+}
+
+// importBlock gives the imports by their names, the standard library first.
+func importBlock(imports map[string]string) string {
+	var std, own []string
+	for name, importPath := range imports {
+		line := strconv.Quote(importPath)
+		if path.Base(importPath) != name {
+			line = name + " " + line
+		}
+		if strings.Contains(importPath, ".") {
+			own = append(own, line)
+		} else {
+			std = append(std, line)
+		}
+	}
+	slices.Sort(std)
+	slices.Sort(own)
+	return "import (\n" + strings.Join(std, "\n") + "\n\n" + strings.Join(own, "\n") + "\n)\n\n"
 }
 
 // render gives the formatted file of the package.
@@ -504,21 +683,7 @@ func (g *generator) render(dir string) ([]byte, error) {
 		g.imports["base"] = conformance.ModulePath + "/testingclient/" + dir
 	}
 
-	var std, own []string
-	for name, importPath := range g.imports {
-		line := strconv.Quote(importPath)
-		if path.Base(importPath) != name {
-			line = name + " " + line
-		}
-		if strings.Contains(importPath, ".") {
-			own = append(own, line)
-		} else {
-			std = append(std, line)
-		}
-	}
-	slices.Sort(std)
-	slices.Sort(own)
-	out.WriteString("import (\n" + strings.Join(std, "\n") + "\n\n" + strings.Join(own, "\n") + "\n)\n\n")
+	out.WriteString(importBlock(g.imports))
 	out.WriteString(code)
 
 	formatted, err := format.Source(out.Bytes())

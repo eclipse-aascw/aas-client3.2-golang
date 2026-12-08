@@ -75,20 +75,35 @@ func TestOldOrNew(t *testing.T) {
 // fakeRepository serves a submodel, and stores the body which arrives
 // completely; it stores part instead of an incomplete body, unless part is
 // "".
+//
+// The read after the cut request waits until the server handled it, so the
+// test needs no time to settle.
 type fakeRepository struct {
 	mu     sync.Mutex
 	stored string
 	part   string
+	reads  int
+	put    chan struct{} // closed once the cut request was handled
 }
 
 func (f *fakeRepository) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
 	switch r.Method {
 	case http.MethodGet:
+		f.mu.Lock()
+		f.reads++
+		afterThePut := f.reads > 1
+		f.mu.Unlock()
+		if afterThePut {
+			<-f.put
+		}
+		f.mu.Lock()
+		defer f.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, f.stored)
 	case http.MethodPut:
+		defer close(f.put)
+		f.mu.Lock()
+		defer f.mu.Unlock()
 		body, err := io.ReadAll(r.Body)
 		switch {
 		case err == nil:
@@ -101,7 +116,7 @@ func (f *fakeRepository) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func TestPutSubmodelByIDAgainstAFakeServer(t *testing.T) {
 	next := submodel(property("speed", "2"), property("torque", "3"))
-	settle := 100 * time.Millisecond
+	var settle time.Duration
 	const stored = `{"id": "urn:example:submodel:1", "modelType": "Submodel", "submodelElements": [` +
 		`{"idShort": "speed", "modelType": "Property", "valueType": "xs:int", "value": "%s"}]}`
 
@@ -116,7 +131,9 @@ func TestPutSubmodelByIDAgainstAFakeServer(t *testing.T) {
 		{"a part stored", fmt.Sprintf(stored, "2"), 0.9, false},
 	} {
 		t.Run(aCase.name, func(t *testing.T) {
-			httpServer := httptest.NewServer(&fakeRepository{stored: fmt.Sprintf(stored, "1"), part: aCase.part})
+			httpServer := httptest.NewServer(&fakeRepository{
+				stored: fmt.Sprintf(stored, "1"), part: aCase.part, put: make(chan struct{}),
+			})
 			defer httpServer.Close()
 
 			err := PutSubmodelByID(t.Context(), client.Server{BaseURL: httpServer.URL}, "urn:example:submodel:1", next,

@@ -9,11 +9,14 @@ package interruption
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
 	"github.com/eclipse-aascw/aas-client3.2-golang/submodelrepository"
@@ -28,7 +31,7 @@ func received(t *testing.T, fraction float64, body []byte) (head string, gotBody
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 
 	done := make(chan []byte)
 	go func() {
@@ -37,7 +40,7 @@ func received(t *testing.T, fraction float64, body []byte) (head string, gotBody
 			done <- nil
 			return
 		}
-		defer connection.Close()
+		defer func() { _ = connection.Close() }()
 		data, _ := io.ReadAll(connection)
 		done <- data
 	}()
@@ -97,5 +100,54 @@ func TestCaptureGivesTheRequestOfTheClient(t *testing.T) {
 	if request.Method != http.MethodPut || request.URL.String() != "http://example.com/api/submodels/dXJuOmE" ||
 		!strings.Contains(string(body), `"urn:a"`) {
 		t.Fatalf("expected the request of the client, but got %s %s %q", request.Method, request.URL, body)
+	}
+}
+
+// stalled sends a large request to a server which accepts the connection
+// but never reads, and gives the error of SendCut.
+func stalled(t *testing.T, ctx context.Context) error {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+	accepted := make(chan net.Conn, 1)
+	go func() {
+		connection, _ := listener.Accept()
+		accepted <- connection
+	}()
+	defer func() {
+		if connection := <-accepted; connection != nil {
+			_ = connection.Close()
+		}
+	}()
+
+	request, err := http.NewRequest(http.MethodPut, "http://"+listener.Addr().String()+"/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := time.Now()
+	// Far more than the buffers of the sockets take.
+	err = SendCut(ctx, request, make([]byte, 64<<20), 1, nil, 0)
+	if elapsed := time.Since(started); elapsed > 5*time.Second {
+		t.Fatalf("expected the write to end with the context, but it took %v", elapsed)
+	}
+	return err
+}
+
+func TestSendCutStopsAtTheDeadline(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	if err := stalled(t, ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected the deadline to end the write, but got: %v", err)
+	}
+}
+
+func TestSendCutStopsWhenCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	time.AfterFunc(200*time.Millisecond, cancel)
+	if err := stalled(t, ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected the cancellation to end the write, but got: %v", err)
 	}
 }

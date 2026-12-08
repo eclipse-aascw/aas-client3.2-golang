@@ -9,7 +9,6 @@ import (
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
 	base "github.com/eclipse-aascw/aas-client3.2-golang/testingclient/aas"
-	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/internal/snapshot"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/sequential/internal/effect"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
@@ -48,9 +47,7 @@ func PostSubmodelElement(
 ) (types.ISubmodelElement, error) {
 	return effect.Run(server, "aas.PostSubmodelElement", storedSubmodel(ctx, server, submodelIdentifier), func(s client.Server) (types.ISubmodelElement, error) {
 		return base.PostSubmodelElement(ctx, s, submodelIdentifier, submodelElement)
-	}, func(c *effect.Call, got types.ISubmodelElement, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.Added(before.Value, after.Value, nil, submodelElement), "The server adds the element, and leaves the rest of the submodel as it was")
-	})
+	}, effect.ElementPosted(submodelElement))
 }
 
 // GetAllSubmodelElementsMetadataOptions are the optional parameters of
@@ -156,9 +153,7 @@ func PostSubmodelElementByPath(
 ) (types.ISubmodelElement, error) {
 	return effect.Run(server, "aas.PostSubmodelElementByPath", storedSubmodel(ctx, server, submodelIdentifier), func(s client.Server) (types.ISubmodelElement, error) {
 		return base.PostSubmodelElementByPath(ctx, s, submodelIdentifier, idShortPath, submodelElement)
-	}, func(c *effect.Call, got types.ISubmodelElement, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.Added(before.Value, after.Value, &idShortPath, submodelElement), "The server adds the element to its parent, and leaves the rest of the submodel as it was")
-	})
+	}, effect.ElementPostedByPath(idShortPath, submodelElement))
 }
 
 // PutSubmodelElementByPath replaces the element at the ID-short path, or
@@ -178,10 +173,7 @@ func PutSubmodelElementByPath(
 ) error {
 	return effect.RunNone(server, "aas.PutSubmodelElementByPath", storedSubmodel(ctx, server, submodelIdentifier), func(s client.Server) error {
 		return base.PutSubmodelElementByPath(ctx, s, submodelIdentifier, idShortPath, submodelElement)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Created(snapshot.Find(before.Value, idShortPath) != nil, "element")
-		c.Ensure(snapshot.Same(snapshot.WithElement(before.Value, idShortPath, submodelElement), after.Value), "The server stores the element as sent, and leaves the rest of the submodel as it was")
-	})
+	}, effect.ElementPut(idShortPath, submodelElement))
 }
 
 // PatchSubmodelElementValueByPathOptions are the optional parameters of
@@ -205,9 +197,7 @@ func PatchSubmodelElementValueByPath(
 ) error {
 	return effect.RunNone(server, "aas.PatchSubmodelElementValueByPath", storedSubmodel(ctx, server, submodelIdentifier), func(s client.Server) error {
 		return base.PatchSubmodelElementValueByPath(ctx, s, submodelIdentifier, idShortPath, submodelElement, options)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.ChangedOnlyAt(before.Value, after.Value, idShortPath), "The patch changes only the element at the path")
-	})
+	}, effect.ElementPatched(idShortPath))
 }
 
 // DeleteSubmodelElementByPath deletes the element at the ID-short path.
@@ -224,9 +214,7 @@ func DeleteSubmodelElementByPath(
 ) error {
 	return effect.RunNone(server, "aas.DeleteSubmodelElementByPath", storedSubmodel(ctx, server, submodelIdentifier), func(s client.Server) error {
 		return base.DeleteSubmodelElementByPath(ctx, s, submodelIdentifier, idShortPath)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.Same(snapshot.Without(before.Value, idShortPath), after.Value), "The server removes the element, and leaves the rest of the submodel as it was")
-	})
+	}, effect.ElementDeleted(idShortPath))
 }
 
 // GetSubmodelElementByPathMetadata gets the metadata of the element at the
@@ -263,9 +251,7 @@ func PatchSubmodelElementValueByPathMetadata(
 ) error {
 	return effect.RunNone(server, "aas.PatchSubmodelElementValueByPathMetadata", storedSubmodel(ctx, server, submodelIdentifier), func(s client.Server) error {
 		return base.PatchSubmodelElementValueByPathMetadata(ctx, s, submodelIdentifier, idShortPath, submodelElementMetadata, options)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.MetadataPatched(before.Value, after.Value, &idShortPath), "The patch of the metadata leaves the value and the children of the element, and the rest of the submodel, as they were")
-	})
+	}, effect.ElementMetadataPatched(idShortPath))
 }
 
 // GetSubmodelElementByPathValueOnlyOptions are the optional parameters of
@@ -311,10 +297,7 @@ func PatchSubmodelElementValueByPathValueOnly(
 ) error {
 	return effect.RunNone(server, "aas.PatchSubmodelElementValueByPathValueOnly", storedSubmodel(ctx, server, submodelIdentifier), func(s client.Server) error {
 		return base.PatchSubmodelElementValueByPathValueOnly(ctx, s, submodelIdentifier, idShortPath, submodelElement, options)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.ValuesPatched(before.Value, after.Value, &idShortPath), "The patch of the values changes nothing but the values of the element")
-		c.Ensure(snapshot.ValuesStored(submodelElement, after.Value, &idShortPath), "The normal view of the element gives back the values which were patched")
-	})
+	}, effect.ElementValuesPatched(idShortPath, submodelElement))
 }
 
 // GetSubmodelElementByPathReference gets a reference to the element at the

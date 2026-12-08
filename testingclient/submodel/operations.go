@@ -26,7 +26,7 @@ func InvokeOperation(
 	operationRequest types.IOperationRequest,
 ) (types.IOperationResult, error) {
 	c := check.Begin(ctx, server, "submodel.InvokeOperation")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("operationRequest", operationRequest)
 	check.Freeze(c, "operationRequest", operationRequest)
 	return check.Do(c, func(s client.Server) (types.IOperationResult, error) {
@@ -51,7 +51,7 @@ func InvokeOperationSyncValueOnly(
 	operationRequest types.IOperationRequestValueOnly,
 ) (types.IOperationResultValueOnly, error) {
 	c := check.Begin(ctx, server, "submodel.InvokeOperationSyncValueOnly")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("operationRequest", operationRequest)
 	check.Freeze(c, "operationRequest", operationRequest)
 	return check.Do(c, func(s client.Server) (types.IOperationResultValueOnly, error) {
@@ -97,7 +97,7 @@ func InvokeOperationAsync(
 	operationRequest types.IOperationRequestAsync,
 ) (types.IOperationHandle, error) {
 	c := check.Begin(ctx, server, "submodel.InvokeOperationAsync")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("operationRequest", operationRequest)
 	check.Freeze(c, "operationRequest", operationRequest)
 	return check.Do(c, func(s client.Server) (types.IOperationHandle, error) {
@@ -120,7 +120,7 @@ func InvokeOperationAsyncValueOnly(
 	operationRequest types.IOperationRequestAsyncValueOnly,
 ) (types.IOperationHandle, error) {
 	c := check.Begin(ctx, server, "submodel.InvokeOperationAsyncValueOnly")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("operationRequest", operationRequest)
 	check.Freeze(c, "operationRequest", operationRequest)
 	return check.Do(c, func(s client.Server) (types.IOperationHandle, error) {
@@ -148,7 +148,7 @@ func GetOperationAsyncStatus(
 	handleID string,
 ) (types.IBaseOperationResult, error) {
 	c := check.Begin(ctx, server, "submodel.GetOperationAsyncStatus")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Identifier("handleID", handleID)
 	return check.Do(c, func(s client.Server) (types.IBaseOperationResult, error) {
 		return submodel.GetOperationAsyncStatus(ctx, s, idShortPath, handleID)
@@ -168,7 +168,7 @@ func GetOperationAsyncResult(
 	handleID string,
 ) (types.IOperationResult, error) {
 	c := check.Begin(ctx, server, "submodel.GetOperationAsyncResult")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Identifier("handleID", handleID)
 	return check.Do(c, func(s client.Server) (types.IOperationResult, error) {
 		return submodel.GetOperationAsyncResult(ctx, s, idShortPath, handleID)
@@ -189,7 +189,7 @@ func GetOperationAsyncResultValueOnly(
 	handleID string,
 ) (types.IOperationResultValueOnly, error) {
 	c := check.Begin(ctx, server, "submodel.GetOperationAsyncResultValueOnly")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Identifier("handleID", handleID)
 	return check.Do(c, func(s client.Server) (types.IOperationResultValueOnly, error) {
 		return submodel.GetOperationAsyncResultValueOnly(ctx, s, idShortPath, handleID)

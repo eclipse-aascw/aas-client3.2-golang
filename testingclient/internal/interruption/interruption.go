@@ -26,6 +26,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
@@ -126,10 +127,26 @@ func SendCut(
 	message.WriteString("\r\n")
 	message.Write(body[:int(float64(len(body))*fraction)])
 
+	// A server which stops reading must not block the write past the
+	// context: the write ends at the deadline, or when the context is done.
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = connection.SetWriteDeadline(deadline)
+	}
+	stop := context.AfterFunc(ctx, func() { _ = connection.Close() })
+	defer stop()
+
 	// The server may answer and close before it got the whole part, such as
 	// with a 400; the request is cut either way, so a failed write is fine.
-	_, _ = connection.Write(message.Bytes())
+	_, err = connection.Write(message.Bytes())
 	_ = connection.Close()
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		// The deadline of the write is that of the context, whose timer may
+		// fire a moment later.
+		<-ctx.Done()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
 	select {
 	case <-time.After(settle):

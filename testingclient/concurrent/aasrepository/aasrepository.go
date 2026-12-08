@@ -872,6 +872,9 @@ func GetSubmodelByID(
 // the Asset Administration Shell, or creates it if there is none.
 //
 // Implements PutSubmodelById_AasRepository: PUT /shells/{aasIdentifier}/submodels/{submodelIdentifier}
+//
+// The concurrent testing client stops checking the reads of the shell, since
+// the operation changes it only in part.
 func PutSubmodelByID(
 	ctx context.Context,
 	server client.Server,
@@ -879,6 +882,7 @@ func PutSubmodelByID(
 	submodelIdentifier string,
 	submodel types.ISubmodel,
 ) error {
+	tracking.Untrack(server, key(server, aasIdentifier))
 	return base.PutSubmodelByID(ctx, server, aasIdentifier, submodelIdentifier, submodel)
 }
 

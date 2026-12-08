@@ -203,7 +203,7 @@ func GetSubmodelElementByPath(
 	o := check.Options(options)
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.Do(c, func(s client.Server) (types.ISubmodelElement, error) {
 		return aasrepository.GetSubmodelElementByPath(ctx, s, aasIdentifier, submodelIdentifier, idShortPath, options)
 	}, func(x *check.Exchange, got types.ISubmodelElement) {
@@ -226,7 +226,7 @@ func PostSubmodelElementByPath(
 	c := check.Begin(ctx, server, "aasrepository.PostSubmodelElementByPath")
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("submodelElement", submodelElement)
 	check.Freeze(c, "submodelElement", submodelElement)
 	return check.Do(c, func(s client.Server) (types.ISubmodelElement, error) {
@@ -251,7 +251,7 @@ func PutSubmodelElementByPath(
 	c := check.Begin(ctx, server, "aasrepository.PutSubmodelElementByPath")
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("submodelElement", submodelElement)
 	c.IDShortOfPath(idShortPath, submodelElement)
 	check.Freeze(c, "submodelElement", submodelElement)
@@ -282,7 +282,7 @@ func PatchSubmodelElementValueByPath(
 	c := check.Begin(ctx, server, "aasrepository.PatchSubmodelElementValueByPath")
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("submodelElement", submodelElement)
 	c.IDShortOfPath(idShortPath, submodelElement)
 	check.Freeze(c, "submodelElement", submodelElement)
@@ -304,7 +304,7 @@ func DeleteSubmodelElementByPath(
 	c := check.Begin(ctx, server, "aasrepository.DeleteSubmodelElementByPath")
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.DoNone(c, func(s client.Server) error {
 		return aasrepository.DeleteSubmodelElementByPath(ctx, s, aasIdentifier, submodelIdentifier, idShortPath)
 	}, nil)
@@ -324,7 +324,7 @@ func GetSubmodelElementByPathMetadata(
 	c := check.Begin(ctx, server, "aasrepository.GetSubmodelElementByPathMetadata")
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.Do(c, func(s client.Server) (types.ISubmodelElementMetadata, error) {
 		return aasrepository.GetSubmodelElementByPathMetadata(ctx, s, aasIdentifier, submodelIdentifier, idShortPath)
 	}, func(x *check.Exchange, got types.ISubmodelElementMetadata) {
@@ -347,7 +347,7 @@ func PatchSubmodelElementValueByPathMetadata(
 	c := check.Begin(ctx, server, "aasrepository.PatchSubmodelElementValueByPathMetadata")
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("submodelElementMetadata", submodelElementMetadata)
 	c.IDShortOfPath(idShortPath, submodelElementMetadata)
 	check.Freeze(c, "submodelElementMetadata", submodelElementMetadata)
@@ -375,7 +375,7 @@ func GetSubmodelElementByPathValueOnly(
 	c := check.Begin(ctx, server, "aasrepository.GetSubmodelElementByPathValueOnly")
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.Do(c, func(s client.Server) (types.JsonValue, error) {
 		return aasrepository.GetSubmodelElementByPathValueOnly(ctx, s, aasIdentifier, submodelIdentifier, idShortPath, options)
 	}, func(x *check.Exchange, got types.JsonValue) {
@@ -407,7 +407,7 @@ func PatchSubmodelElementValueByPathValueOnly(
 	c := check.Begin(ctx, server, "aasrepository.PatchSubmodelElementValueByPathValueOnly")
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	c.Valid("submodelElement", submodelElement)
 	c.IDShortOfPath(idShortPath, submodelElement)
 	c.ValueOnlySerializable("submodelElement", submodelElement)
@@ -431,7 +431,7 @@ func GetSubmodelElementByPathReference(
 	c := check.Begin(ctx, server, "aasrepository.GetSubmodelElementByPathReference")
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.Do(c, func(s client.Server) (types.IReference, error) {
 		return aasrepository.GetSubmodelElementByPathReference(ctx, s, aasIdentifier, submodelIdentifier, idShortPath)
 	}, func(x *check.Exchange, got types.IReference) {
@@ -459,7 +459,7 @@ func GetSubmodelElementByPathPath(
 	o := check.Options(options)
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.Do(c, func(s client.Server) ([]string, error) {
 		return aasrepository.GetSubmodelElementByPathPath(ctx, s, aasIdentifier, submodelIdentifier, idShortPath, options)
 	}, func(x *check.Exchange, got []string) {

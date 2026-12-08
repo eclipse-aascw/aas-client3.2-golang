@@ -32,7 +32,13 @@ func server(responses ...golden.Response) client.Server {
 }
 
 // violation asserts that err is a violation which mentions text.
-func violation(t *testing.T, err error, text string) *testingclient.ViolationError {
+func violation(t *testing.T, err error, text string) {
+	t.Helper()
+	_ = violationOf(t, err, text)
+}
+
+// violationOf asserts that err is a violation which mentions text, and gives it.
+func violationOf(t *testing.T, err error, text string) *testingclient.ViolationError {
 	t.Helper()
 	var v *testingclient.ViolationError
 	if !errors.As(err, &v) {
@@ -103,7 +109,7 @@ func property(idShort string, value string) *types.Property {
 
 func TestInternalErrorIsAViolation(t *testing.T) {
 	_, err := submodelrepository.GetSubmodelByID(t.Context(), server(emptyResult(500)), submodelID, nil)
-	v := violation(t, err, "failed internally")
+	v := violationOf(t, err, "failed internally")
 
 	var httpError *client.HTTPError
 	if !errors.As(v.Cause, &httpError) {
@@ -761,3 +767,14 @@ func TestQuerySelectMismatch(t *testing.T) {
 }
 
 // endregion
+
+func TestIDShortPathsWhichTheClientRefuses(t *testing.T) {
+	for _, idShortPath := range []string{"", ".", ".."} {
+		s, transport := golden.NewServer()
+		_, err := submodelrepository.GetSubmodelElementByPath(t.Context(), s, submodelID, idShortPath, nil)
+		violation(t, err, "precondition: the argument idShortPath must not be empty")
+		if len(transport.Exchanges()) != 0 {
+			t.Fatalf("%q: expected no request after a violated precondition", idShortPath)
+		}
+	}
+}

@@ -1038,6 +1038,18 @@ indices are the same as in the normal serialization, and the integral numbers
 are written without a fraction (`5`, not `5.0`). Both clients serialize the
 same instances to the same bytes; the shared golden files check this.
 
+**Specific asset IDs.** Part 1 and Part 2 disagree on the specific asset IDs
+of an entity. The prose of Part 1 keeps them in the ValueOnly serialization as
+they are in the normal one, an array of specific asset IDs with `name`,
+`value` and the optional attributes. The OpenAPI of Part 2, and aas-core, give
+an array of objects with a single key instead, the name mapped to the value
+(`[{"serialNumber": "1234"}]`), which drops the other attributes. The client
+follows the prose of Part 1. The testing client accepts both forms from a
+server: when it compares the values read from a server with those which follow
+from the normal view (package `testingclient/routes`), it compares the
+specific asset IDs by their names and values if the serializations differ
+otherwise.
+
 **The pages.** The OpenAPI types the result of `GetAllSubmodels-ValueOnly` as
 a single submodel value, a JSON object, which can not hold a page of several
 submodels. aas-core3.2-golang follows the prose of Part 2 and [Eclipse BaSyx

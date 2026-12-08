@@ -5,9 +5,9 @@
 // Package tracking records the operations of the concurrent testing client in
 // the history of the server.
 //
-// If the *http.Client of the server carries no history (see
-// [history.History.Client]), the operations are sent as they are, and only
-// the checks of each single call apply.
+// If the *http.Client of the server carries no history (see the package
+// testingclient/concurrent/history), the operations are sent as they are,
+// and only the checks of each single call apply.
 package tracking
 
 import (
@@ -18,15 +18,15 @@ import (
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient"
-	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/concurrent/history"
+	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/concurrent/internal/record"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
 
 // Writing records the write of the whole resource, if the server has
 // a history, and gives the function to call with the error of the write once
 // the response arrived; instance is nil for a deletion.
-func Writing(server client.Server, key history.Key, instance types.IClass) func(err error) {
-	h := history.Of(server)
+func Writing(server client.Server, key record.Key, instance types.IClass) func(err error) {
+	h := record.Of(server)
 	if h == nil {
 		return func(error) {}
 	}
@@ -36,20 +36,20 @@ func Writing(server client.Server, key history.Key, instance types.IClass) func(
 
 // Untrack stops checking the reads of the resource, which a write changes in
 // part.
-func Untrack(server client.Server, key history.Key) {
-	if h := history.Of(server); h != nil {
+func Untrack(server client.Server, key record.Key) {
+	if h := record.Of(server); h != nil {
 		h.Untrack(key)
 	}
 }
 
 // Representation gives how the instances compare in a read with the level
-// and the extent (see [history.Represent]), or nil if the read can not be
+// and the extent (see [record.Represent]), or nil if the read can not be
 // compared with the writes, as with the level Core.
 func Representation(level *types.Level, extent *types.Extent) func(canonical any) string {
 	if level != nil && *level != types.LevelDeep {
 		return nil
 	}
-	return history.Represent(extent)
+	return record.Represent(extent)
 }
 
 // Reading reads the resource with fetch, and checks the read against the
@@ -60,9 +60,9 @@ func Representation(level *types.Level, extent *types.Extent) func(canonical any
 // "submodelrepository.GetSubmodelByID". A rejection with 404 is a read of
 // the absent resource; the other errors are returned unchecked.
 func Reading[T types.IClass](
-	server client.Server, operation string, key history.Key, fetch func() (T, error), represent func(canonical any) string,
+	server client.Server, operation string, key record.Key, fetch func() (T, error), represent func(canonical any) string,
 ) (T, error) {
-	h := history.Of(server)
+	h := record.Of(server)
 	if h == nil || represent == nil {
 		return fetch()
 	}

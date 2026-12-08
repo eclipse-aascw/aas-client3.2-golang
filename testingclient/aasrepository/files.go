@@ -31,7 +31,7 @@ func GetFileByPath(
 	c.Download()
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.Do(c, func(s client.Server) (*client.Download, error) {
 		return aasrepository.GetFileByPath(ctx, s, aasIdentifier, submodelIdentifier, idShortPath)
 	}, func(x *check.Exchange, got *client.Download) {
@@ -62,7 +62,7 @@ func PutFileByPath(
 	c := check.Begin(ctx, server, "aasrepository.PutFileByPath")
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.DoNone(c, func(s client.Server) error {
 		return aasrepository.PutFileByPath(ctx, s, aasIdentifier, submodelIdentifier, idShortPath, content, options)
 	}, nil)
@@ -82,7 +82,7 @@ func DeleteFileByPath(
 	c := check.Begin(ctx, server, "aasrepository.DeleteFileByPath")
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.DoNone(c, func(s client.Server) error {
 		return aasrepository.DeleteFileByPath(ctx, s, aasIdentifier, submodelIdentifier, idShortPath)
 	}, nil)

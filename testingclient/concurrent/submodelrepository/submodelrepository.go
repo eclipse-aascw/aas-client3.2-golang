@@ -381,6 +381,9 @@ func PutFileByPath(
 // the result.
 //
 // Implements InvokeOperation_SubmodelRepo: POST /submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/invoke
+//
+// The concurrent testing client stops checking the reads of the submodel, since
+// the operation changes it only in part.
 func InvokeOperation(
 	ctx context.Context,
 	server client.Server,
@@ -388,6 +391,7 @@ func InvokeOperation(
 	idShortPath string,
 	operationRequest types.IOperationRequest,
 ) (types.IOperationResult, error) {
+	tracking.Untrack(server, key(server, submodelIdentifier))
 	return base.InvokeOperation(ctx, server, submodelIdentifier, idShortPath, operationRequest)
 }
 
@@ -398,6 +402,9 @@ func InvokeOperation(
 // the result.
 //
 // Implements InvokeOperation-ValueOnly_SubmodelRepository: POST /submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/invoke/$value
+//
+// The concurrent testing client stops checking the reads of the submodel, since
+// the operation changes it only in part.
 func InvokeOperationValueOnly(
 	ctx context.Context,
 	server client.Server,
@@ -405,6 +412,7 @@ func InvokeOperationValueOnly(
 	idShortPath string,
 	operationRequest types.IOperationRequestValueOnly,
 ) (types.IOperationResultValueOnly, error) {
+	tracking.Untrack(server, key(server, submodelIdentifier))
 	return base.InvokeOperationValueOnly(ctx, server, submodelIdentifier, idShortPath, operationRequest)
 }
 
@@ -436,6 +444,9 @@ func InvokeOperationValueOnly(
 //	}
 //
 // Implements InvokeOperationAsync_SubmodelRepository: POST /submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/invoke-async
+//
+// The concurrent testing client stops checking the reads of the submodel, since
+// the operation changes it only in part.
 func InvokeOperationAsync(
 	ctx context.Context,
 	server client.Server,
@@ -443,6 +454,7 @@ func InvokeOperationAsync(
 	idShortPath string,
 	operationRequest types.IOperationRequestAsync,
 ) (types.IOperationHandle, error) {
+	tracking.Untrack(server, key(server, submodelIdentifier))
 	return base.InvokeOperationAsync(ctx, server, submodelIdentifier, idShortPath, operationRequest)
 }
 
@@ -451,6 +463,9 @@ func InvokeOperationAsync(
 // gives the handle of the invocation; poll it as for [InvokeOperationAsync].
 //
 // Implements InvokeOperationAsync-ValueOnly_SubmodelRepository: POST /submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/invoke-async/$value
+//
+// The concurrent testing client stops checking the reads of the submodel, since
+// the operation changes it only in part.
 func InvokeOperationAsyncValueOnly(
 	ctx context.Context,
 	server client.Server,
@@ -458,6 +473,7 @@ func InvokeOperationAsyncValueOnly(
 	idShortPath string,
 	operationRequest types.IOperationRequestAsyncValueOnly,
 ) (types.IOperationHandle, error) {
+	tracking.Untrack(server, key(server, submodelIdentifier))
 	return base.InvokeOperationAsyncValueOnly(ctx, server, submodelIdentifier, idShortPath, operationRequest)
 }
 

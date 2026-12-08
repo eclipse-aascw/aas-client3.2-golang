@@ -34,7 +34,13 @@ import (
 const submodelID = "urn:example:submodel:1"
 
 // violation asserts that err is a violation which mentions text.
-func violation(t *testing.T, err error, text string) *testingclient.ViolationError {
+func violation(t *testing.T, err error, text string) {
+	t.Helper()
+	_ = violationOf(t, err, text)
+}
+
+// violationOf asserts that err is a violation which mentions text, and gives it.
+func violationOf(t *testing.T, err error, text string) *testingclient.ViolationError {
 	t.Helper()
 	var v *testingclient.ViolationError
 	if !errors.As(err, &v) {
@@ -159,7 +165,7 @@ func TestPutSubmodelByIDRejectedWithoutEffect(t *testing.T) {
 
 func TestPutSubmodelByIDRejectedWithEffect(t *testing.T) {
 	server, _ := golden.NewServer(respond(t, submodel()), badRequest(), respond(t, motor()))
-	v := violation(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodelID, motor()),
+	v := violationOf(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodelID, motor()),
 		"rejected the request")
 	if !errors.Is(v.Cause, client.ErrBadRequest) {
 		t.Fatalf("expected the rejection as the cause, but got: %v", v.Cause)
@@ -383,7 +389,7 @@ func TestBulkFailedWithEffect(t *testing.T) {
 	noViolation(t, err)
 	err = asyncbulk.BulkGetAsyncResult(t.Context(), server, handle.HandleID())
 	violation(t, err, `"failed"`)
-	if v := violation(t, err, "changed from nothing"); !errors.Is(v.Cause, client.ErrBadRequest) {
+	if v := violationOf(t, err, "changed from nothing"); !errors.Is(v.Cause, client.ErrBadRequest) {
 		t.Fatalf("expected the failure as the cause, but got: %v", v.Cause)
 	}
 }
@@ -452,6 +458,19 @@ func TestBulkGoneResultComesBack(t *testing.T) {
 		t.Fatalf("expected the result to be gone, but got: %v", err)
 	}
 	violation(t, asyncbulk.BulkGetAsyncResult(t.Context(), server, "handle"), "went back from GONE to FINISHED")
+}
+
+func TestBulkStatusRedirectsAfterTheResultIsGone(t *testing.T) {
+	server, _ := golden.NewServer(finished("handle"), golden.NoContent(), notFound(), finished("handle"))
+	_, err := asyncbulk.BulkGetAsyncStatus(t.Context(), server, "handle")
+	noViolation(t, err)
+	noViolation(t, asyncbulk.BulkGetAsyncResult(t.Context(), server, "handle"))
+	if err := asyncbulk.BulkGetAsyncResult(t.Context(), server, "handle"); !errors.Is(err, client.ErrNotFound) {
+		t.Fatalf("expected the result to be gone, but got: %v", err)
+	}
+	// Part 2 does not say when the status goes away.
+	_, err = asyncbulk.BulkGetAsyncStatus(t.Context(), server, "handle")
+	noViolation(t, err)
 }
 
 func TestBulkNotFoundBeforeTheEndTellsNothing(t *testing.T) {
