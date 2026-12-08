@@ -396,7 +396,7 @@ func withoutValues(value any) any {
 		children, hasNamedChildren := namedChildrenKeys[modelType]
 		result := map[string]any{}
 		for key, item := range v {
-			if slices.Contains(valueKeys[modelType], key) && !(hasNamedChildren && key == children) {
+			if slices.Contains(valueKeys[modelType], key) && (!hasNamedChildren || key != children) {
 				continue
 			}
 			if hasNamedChildren && key == children {

@@ -215,10 +215,9 @@ func Track[T any](
 ) (T, error) {
 	var zero T
 	var observation progress.Observation
-	switch {
-	case err == nil:
+	if err == nil {
 		observation = observe(got)
-	default:
+	} else {
 		var ok bool
 		if observation, ok = progress.OfError(err, failureIsAResult); !ok {
 			return got, err

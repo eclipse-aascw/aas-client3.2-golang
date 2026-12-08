@@ -31,7 +31,7 @@ func received(t *testing.T, fraction float64, body []byte) (head string, gotBody
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 
 	done := make(chan []byte)
 	go func() {
@@ -40,7 +40,7 @@ func received(t *testing.T, fraction float64, body []byte) (head string, gotBody
 			done <- nil
 			return
 		}
-		defer connection.Close()
+		defer func() { _ = connection.Close() }()
 		data, _ := io.ReadAll(connection)
 		done <- data
 	}()
@@ -111,7 +111,7 @@ func stalled(t *testing.T, ctx context.Context) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	accepted := make(chan net.Conn, 1)
 	go func() {
 		connection, _ := listener.Accept()

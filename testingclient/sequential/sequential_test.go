@@ -34,7 +34,13 @@ import (
 const submodelID = "urn:example:submodel:1"
 
 // violation asserts that err is a violation which mentions text.
-func violation(t *testing.T, err error, text string) *testingclient.ViolationError {
+func violation(t *testing.T, err error, text string) {
+	t.Helper()
+	_ = violationOf(t, err, text)
+}
+
+// violationOf asserts that err is a violation which mentions text, and gives it.
+func violationOf(t *testing.T, err error, text string) *testingclient.ViolationError {
 	t.Helper()
 	var v *testingclient.ViolationError
 	if !errors.As(err, &v) {
@@ -159,7 +165,7 @@ func TestPutSubmodelByIDRejectedWithoutEffect(t *testing.T) {
 
 func TestPutSubmodelByIDRejectedWithEffect(t *testing.T) {
 	server, _ := golden.NewServer(respond(t, submodel()), badRequest(), respond(t, motor()))
-	v := violation(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodelID, motor()),
+	v := violationOf(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodelID, motor()),
 		"rejected the request")
 	if !errors.Is(v.Cause, client.ErrBadRequest) {
 		t.Fatalf("expected the rejection as the cause, but got: %v", v.Cause)
@@ -293,8 +299,6 @@ func TestPutFileByPath(t *testing.T) {
 
 // region Bulk
 
-const handleID = "some/handle"
-
 func descriptor(idShort string) *types.SubmodelDescriptor {
 	d := types.NewSubmodelDescriptor([]types.IEndpoint{
 		types.NewEndpoint(types.NewProtocolInformation("https://example.com/submodels/dXJuOmV4YW1wbGU6c3VibW9kZWw6MQ"), "SUBMODEL-3.2"),
@@ -385,7 +389,7 @@ func TestBulkFailedWithEffect(t *testing.T) {
 	noViolation(t, err)
 	err = asyncbulk.BulkGetAsyncResult(t.Context(), server, handle.HandleID())
 	violation(t, err, `"failed"`)
-	if v := violation(t, err, "changed from nothing"); !errors.Is(v.Cause, client.ErrBadRequest) {
+	if v := violationOf(t, err, "changed from nothing"); !errors.Is(v.Cause, client.ErrBadRequest) {
 		t.Fatalf("expected the failure as the cause, but got: %v", v.Cause)
 	}
 }

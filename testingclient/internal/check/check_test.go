@@ -185,7 +185,7 @@ func TestParseDateTimeUTC(t *testing.T) {
 }
 
 // violation asserts that err is a violation which mentions text.
-func violation(t *testing.T, err error, text string) *testingclient.ViolationError {
+func violation(t *testing.T, err error, text string) {
 	t.Helper()
 	var v *testingclient.ViolationError
 	if !errors.As(err, &v) {
@@ -194,7 +194,6 @@ func violation(t *testing.T, err error, text string) *testingclient.ViolationErr
 	if !strings.Contains(v.Error(), text) {
 		t.Fatalf("expected the violation to mention %q, but got: %v", text, v)
 	}
-	return v
 }
 
 func TestNotImplementedWithinADeclaredProfile(t *testing.T) {
