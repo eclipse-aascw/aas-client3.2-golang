@@ -140,7 +140,16 @@ func OfError(err error, failureIsAResult bool) (Observation, bool) {
 }
 
 // Explain explains why next can not follow last, or gives "" if it can.
+//
+// Once the result is gone, the status of a bulk operation may still redirect
+// to it: Part 2 does not say when the status goes away, and a status which
+// tells only that the request finished, without its outcome, does not
+// contradict that the result is gone. A result which comes back, or a status
+// which tells that the request runs again, does.
 func Explain(last Observation, next Observation) string {
+	if last.Stage == Gone && next.Stage == Finished && next.Outcome == "" {
+		return ""
+	}
 	if next.Stage < last.Stage {
 		return fmt.Sprintf("the progress went back from %s to %s", last.Stage, next.Stage)
 	}
@@ -237,7 +246,7 @@ func Observe(httpClient *http.Client, key Key, next Observation) string {
 		if explanation := Explain(last, next); explanation != "" {
 			return explanation
 		}
-		if next.Outcome == "" && last.Outcome != "" && next.Stage == last.Stage {
+		if next.Stage < last.Stage || (next.Outcome == "" && last.Outcome != "" && next.Stage == last.Stage) {
 			next = last
 		}
 	}

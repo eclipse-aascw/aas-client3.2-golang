@@ -456,6 +456,19 @@ func TestBulkGoneResultComesBack(t *testing.T) {
 	violation(t, asyncbulk.BulkGetAsyncResult(t.Context(), server, "handle"), "went back from GONE to FINISHED")
 }
 
+func TestBulkStatusRedirectsAfterTheResultIsGone(t *testing.T) {
+	server, _ := golden.NewServer(finished("handle"), golden.NoContent(), notFound(), finished("handle"))
+	_, err := asyncbulk.BulkGetAsyncStatus(t.Context(), server, "handle")
+	noViolation(t, err)
+	noViolation(t, asyncbulk.BulkGetAsyncResult(t.Context(), server, "handle"))
+	if err := asyncbulk.BulkGetAsyncResult(t.Context(), server, "handle"); !errors.Is(err, client.ErrNotFound) {
+		t.Fatalf("expected the result to be gone, but got: %v", err)
+	}
+	// Part 2 does not say when the status goes away.
+	_, err = asyncbulk.BulkGetAsyncStatus(t.Context(), server, "handle")
+	noViolation(t, err)
+}
+
 func TestBulkNotFoundBeforeTheEndTellsNothing(t *testing.T) {
 	server, _ := golden.NewServer(notFound(), running())
 	if err := asyncbulk.BulkGetAsyncResult(t.Context(), server, "handle"); !errors.Is(err, client.ErrNotFound) {
