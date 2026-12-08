@@ -761,3 +761,14 @@ func TestQuerySelectMismatch(t *testing.T) {
 }
 
 // endregion
+
+func TestIDShortPathsWhichTheClientRefuses(t *testing.T) {
+	for _, idShortPath := range []string{"", ".", ".."} {
+		s, transport := golden.NewServer()
+		_, err := submodelrepository.GetSubmodelElementByPath(t.Context(), s, submodelID, idShortPath, nil)
+		violation(t, err, "precondition: the argument idShortPath must not be empty")
+		if len(transport.Exchanges()) != 0 {
+			t.Fatalf("%q: expected no request after a violated precondition", idShortPath)
+		}
+	}
+}

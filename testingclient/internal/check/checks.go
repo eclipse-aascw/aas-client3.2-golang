@@ -23,10 +23,17 @@ import (
 
 // region Preconditions
 
-// Identifier requires the identifier (or ID-short path, or handle) to be
-// non-empty.
+// Identifier requires the identifier (or handle) to be non-empty.
 func (c *Call) Identifier(name string, value string) {
 	c.Require(value != "", "the argument %s must not be empty", name)
+}
+
+// IDShortPath requires an ID-short path which the client accepts: neither
+// empty, nor "." or "..", which would address another resource once the URL
+// is resolved.
+func (c *Call) IDShortPath(idShortPath string) {
+	c.Require(idShortPath != "" && idShortPath != "." && idShortPath != "..",
+		"the argument idShortPath must not be empty, \".\" or \"..\", but got %q", idShortPath)
 }
 
 // Limit requires the limit, if set, to be at least 1.

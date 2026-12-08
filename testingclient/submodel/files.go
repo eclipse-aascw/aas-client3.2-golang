@@ -27,7 +27,7 @@ func GetFileByPath(
 ) (*client.Download, error) {
 	c := check.Begin(ctx, server, "submodel.GetFileByPath")
 	c.Download()
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.Do(c, func(s client.Server) (*client.Download, error) {
 		return submodel.GetFileByPath(ctx, s, idShortPath)
 	}, func(x *check.Exchange, got *client.Download) {
@@ -55,7 +55,7 @@ func PutFileByPath(
 	options *PutFileByPathOptions,
 ) error {
 	c := check.Begin(ctx, server, "submodel.PutFileByPath")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.DoNone(c, func(s client.Server) error {
 		return submodel.PutFileByPath(ctx, s, idShortPath, content, options)
 	}, nil)
@@ -71,7 +71,7 @@ func DeleteFileByPath(
 	idShortPath string,
 ) error {
 	c := check.Begin(ctx, server, "submodel.DeleteFileByPath")
-	c.Identifier("idShortPath", idShortPath)
+	c.IDShortPath(idShortPath)
 	return check.DoNone(c, func(s client.Server) error {
 		return submodel.DeleteFileByPath(ctx, s, idShortPath)
 	}, nil)
