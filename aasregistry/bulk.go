@@ -47,7 +47,7 @@ func BulkPostAssetAdministrationShellDescriptor(
 func buildBulkPostAssetAdministrationShellDescriptor(
 	ctx context.Context, baseURL string, assetAdministrationShellDescriptors []types.IAssetAdministrationShellDescriptor,
 ) (*http.Request, error) {
-	return bulk.NewOrderedDescriptorsRequest(
+	return bulk.NewDescriptorsRequest(
 		ctx, http.MethodPost, exchange.URL(baseURL, "/bulk/shell-descriptors", ""), assetAdministrationShellDescriptors,
 	)
 }
@@ -86,7 +86,7 @@ func BulkPutAssetAdministrationShellDescriptorByID(
 func buildBulkPutAssetAdministrationShellDescriptorByID(
 	ctx context.Context, baseURL string, assetAdministrationShellDescriptors []types.IAssetAdministrationShellDescriptor,
 ) (*http.Request, error) {
-	return bulk.NewOrderedDescriptorsRequest(
+	return bulk.NewDescriptorsRequest(
 		ctx, http.MethodPut, exchange.URL(baseURL, "/bulk/shell-descriptors", ""), assetAdministrationShellDescriptors,
 	)
 }

@@ -19,7 +19,6 @@ import (
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/exchange"
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/invocation"
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/jsonbody"
-	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
 
@@ -32,10 +31,11 @@ const StatusSegment = "/bulk/status/"
 const ResultSegment = "/bulk/result/"
 
 // NewDescriptorsRequest builds the bulk request which sends the descriptors
-// as a JSON array.
+// as a JSON array, with the properties of the submodel descriptors in the
+// order of aas-core3.2 (see jsonbody.NewArrayRequest).
 //
-// An empty slice gives an error matching client.ErrInvalidArgument, since
-// the OpenAPI requires at least one item.
+// An empty slice or a nil descriptor gives an error matching
+// client.ErrInvalidArgument, since the OpenAPI requires at least one item.
 func NewDescriptorsRequest[T types.IClass](
 	ctx context.Context, method string, url string, descriptors []T,
 ) (*http.Request, error) {
@@ -44,24 +44,7 @@ func NewDescriptorsRequest[T types.IClass](
 			"expected at least one descriptor in a bulk request, but got none",
 		)
 	}
-
-	items := make([]any, len(descriptors))
-	for i, descriptor := range descriptors {
-		jsonable, err := jsonization.ToJsonable(descriptor)
-		if err != nil {
-			return nil, exchange.InvalidArgument(
-				"the descriptor at index %d can not be serialized to JSON: %v", i, err,
-			)
-		}
-		items[i] = jsonable
-	}
-
-	body, err := jsonbody.Marshal(items, false)
-	if err != nil {
-		return nil, exchange.InvalidArgument("the descriptors can not be serialized to JSON: %v", err)
-	}
-
-	return jsonbody.NewRequest(ctx, method, url, body)
+	return jsonbody.NewArrayRequest(ctx, method, url, descriptors, "descriptor")
 }
 
 // NewIdentifiersRequest builds the bulk request which deletes the

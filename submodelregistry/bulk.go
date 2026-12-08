@@ -50,7 +50,7 @@ func BulkPostSubmodel(
 func buildBulkPostSubmodel(
 	ctx context.Context, baseURL string, submodelDescriptors []types.ISubmodelDescriptor,
 ) (*http.Request, error) {
-	return bulk.NewOrderedDescriptorsRequest(
+	return bulk.NewDescriptorsRequest(
 		ctx, http.MethodPost, exchange.URL(baseURL, "/bulk/submodel-descriptors", ""), submodelDescriptors,
 	)
 }
@@ -89,7 +89,7 @@ func BulkPutSubmodelDescriptorsByID(
 func buildBulkPutSubmodelDescriptorsByID(
 	ctx context.Context, baseURL string, submodelDescriptors []types.ISubmodelDescriptor,
 ) (*http.Request, error) {
-	return bulk.NewOrderedDescriptorsRequest(
+	return bulk.NewDescriptorsRequest(
 		ctx, http.MethodPut, exchange.URL(baseURL, "/bulk/submodel-descriptors", ""), submodelDescriptors,
 	)
 }

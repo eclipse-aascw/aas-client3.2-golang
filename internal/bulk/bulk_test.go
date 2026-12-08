@@ -53,3 +53,13 @@ func TestAccepted(t *testing.T) {
 		t.Fatalf("expected the handle some/handle, but got %v and %v", handle, err)
 	}
 }
+
+func TestNilDescriptorsAreRefused(t *testing.T) {
+	_, err := bulk.NewDescriptorsRequest(
+		t.Context(), http.MethodPost, "https://example.com/bulk/submodel-descriptors",
+		[]types.ISubmodelDescriptor{nil},
+	)
+	if !errors.Is(err, client.ErrInvalidArgument) {
+		t.Fatalf("expected ErrInvalidArgument, but got %v", err)
+	}
+}
