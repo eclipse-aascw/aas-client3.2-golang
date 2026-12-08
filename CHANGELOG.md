@@ -46,6 +46,10 @@ SPDX-License-Identifier: MIT
   and the Eclipse AASX Server in Docker, and their runner
   (`go run ./internal/livetests/runner`); the servers listen on localhost
   only
+* Add the live tests of authentication against BaSyx Go behind a reverse
+  proxy, with Keycloak and the client credentials flow
+  (`-target basyx-go-oidc`): the token recipe, a redirect to another origin
+  without the token, and a refresh after an expired token
 * Add the CI workflow (formatting, vet, generated files, tests, a check that
   every package of the testing client is run by its own tests, govulncheck
   and the JSON copies of the OpenAPI)

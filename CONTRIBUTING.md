@@ -69,6 +69,15 @@ starts Eclipse BaSyx Go, runs them and stops the servers:
 go run ./internal/livetests/runner
 ```
 
+The tests of authentication run against another target, the Submodel
+Repository of BaSyx Go with access control behind a reverse proxy, with
+Keycloak as the identity provider (`livetests/docker/docker-compose.oidc.yml`).
+The runner generates a throwaway client secret on every start:
+
+```bash
+go run ./internal/livetests/runner -target basyx-go-oidc
+```
+
 ## Licensing
 
 The code is licensed under the [MIT License](LICENSE), see

@@ -1,0 +1,111 @@
+# SPDX-FileCopyrightText: 2026 aas-client3.2-golang AUTHORS
+#
+# SPDX-License-Identifier: MIT
+
+# Start the Submodel Repository of the Eclipse BaSyx Go components with access
+# control, behind a reverse proxy, with Keycloak as the identity provider, for
+# the live tests of authentication (livetests/oidc_test.go).
+#
+# BaSyx Go checks the tokens itself, once ABAC is enabled: it fetches the keys
+# of the issuers in oidc/trustlist.json, and checks the signature, the expiry
+# and the audience of the JWT access tokens (see docu/developer/
+# security_architecture.md of basyx-go-components at the tag v1.1.5). A request
+# without a token is anonymous, and the access rules in oidc/access-rules.json
+# decide; they allow anonymous reads of /description only.
+#
+# Keycloak issues the tokens with the client credentials flow to the
+# confidential client of oidc/realm.json, which expire after 5 seconds, so that
+# the tests see a real expiry. The client secret is not in the repository: the
+# runner generates one on every start and passes it in
+# AAS_CLIENT3_2_LIVE_OIDC_CLIENT_SECRET, which Keycloak substitutes in the realm
+# on import.
+#
+# The issuer is http://keycloak:8080/realms/aas-client-live-tests for everyone
+# (KC_HOSTNAME), so that the repository reaches it within the network of
+# Compose, while the tests obtain the tokens through the port on the host.
+#
+# The proxy (oidc/nginx.conf) serves the repository, and a second origin which
+# stands for an external file, and echoes the header Authorization.
+
+name: aas-client3-2-live-tests-oidc
+
+services:
+  db:
+    image: postgres:18@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+      POSTGRES_DB: basyxTestDB
+    command: ["postgres", "-c", "listen_addresses=*"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d basyxTestDB"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  basyx_configuration:
+    image: eclipsebasyx/basyxconfigurationservice-go:1.1.5@sha256:dadb52dcb345ec1695671217cb42d48f774f214ff018d133cbf36cf3ae109ef3
+    environment:
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin123
+      - POSTGRES_DBNAME=basyxTestDB
+    depends_on:
+      db:
+        condition: service_healthy
+
+  keycloak:
+    image: keycloak/keycloak:26.7.4@sha256:82a77884f3af238beab1e7afd63b5f530e1b5c0590bd7aa60b40a40463e29b2c
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-5014}:8080"
+    environment:
+      KC_HOSTNAME: http://keycloak:8080
+      KC_HEALTH_ENABLED: "true"
+      AAS_CLIENT3_2_LIVE_OIDC_CLIENT_SECRET: ${AAS_CLIENT3_2_LIVE_OIDC_CLIENT_SECRET:?the runner generates the client secret}
+    volumes:
+      - ./oidc/realm.json:/opt/keycloak/data/import/realm.json:ro
+    healthcheck:
+      # NOTE: The image has neither curl nor wget.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 2s
+      timeout: 5s
+      retries: 90
+
+  submodel_repository:
+    image: eclipsebasyx/submodelrepository-go:1.1.5@sha256:555974417db36736cd40b5095758e1e42cd5cf549df41185d2887ef32319d702
+    environment:
+      - SERVER_PORT=5004
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin123
+      - POSTGRES_DBNAME=basyxTestDB
+      - ABAC_ENABLED=true
+      - ABAC_MODELPATH=/oidc/access-rules.json
+      - OIDC_TRUSTLISTPATH=/oidc/trustlist.json
+      - GENERAL_EXTERNALURL=http://localhost:${OIDC_PROXY_PORT:-5012}
+    volumes:
+      - ./oidc/access-rules.json:/oidc/access-rules.json:ro
+      - ./oidc/trustlist.json:/oidc/trustlist.json:ro
+    depends_on:
+      basyx_configuration:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+
+  proxy:
+    image: nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    ports:
+      - "127.0.0.1:${OIDC_PROXY_PORT:-5012}:8080"
+      - "127.0.0.1:${OIDC_EXTERNAL_PORT:-5013}:8081"
+    volumes:
+      - ./oidc/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - submodel_repository
