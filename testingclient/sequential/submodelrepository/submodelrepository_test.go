@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
+	"github.com/eclipse-aascw/aas-client3.2-golang/internal/golden"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/sequential/internal/effecttest"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/sequential/submodelrepository"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
@@ -70,5 +71,20 @@ func TestSubmodelEffects(t *testing.T) {
 		},
 		PutAnswers201:       true,
 		PatchNeedsASubmodel: true,
+	})
+}
+
+func TestPostSubmodelEffects(t *testing.T) {
+	post := func(ctx context.Context, s client.Server) error {
+		_, err := submodelrepository.PostSubmodel(ctx, s, effecttest.Motor())
+		return err
+	}
+	effecttest.RunCases(t, []effecttest.Case{
+		{Name: "post", Responses: []golden.Response{
+			effecttest.NotFound(), effecttest.Created(t, effecttest.Motor()), effecttest.Respond(t, effecttest.Motor()),
+		}, Call: post},
+		{Name: "post not stored", Responses: []golden.Response{
+			effecttest.NotFound(), effecttest.Created(t, effecttest.Motor()), effecttest.Respond(t, effecttest.Submodel()),
+		}, Call: post, Want: "stores the submodel as sent"},
 	})
 }

@@ -578,8 +578,30 @@ func (g *generator) testCall(s *source, decl *ast.FuncDecl, onlyError bool) stri
 	return fmt.Sprintf("{%q, func(server client.Server) error {\n_, err := %s\nreturn err\n}},", decl.Name.Name, call)
 }
 
-// zero gives the zero value of the type of a parameter.
+// instances are the arguments of the test for the parameters which the
+// client refuses if nil: minimal instances which serialize. The other
+// interfaces are nil, which the testing client refuses as a precondition.
+var instances = map[string]string{
+	"types.ISubmodel":         `types.NewSubmodel("urn:x")`,
+	"types.ISubmodelMetadata": `types.NewSubmodelMetadata("urn:x")`,
+	"types.ISubmodelElement":  `types.NewProperty(0)`,
+	"types.IAssetAdministrationShell": `types.NewAssetAdministrationShell(` +
+		`"urn:x", types.NewAssetInformation(types.AssetKindInstance))`,
+	"types.IAssetInformation":                   `types.NewAssetInformation(0)`,
+	"types.IConceptDescription":                 `types.NewConceptDescription("urn:x")`,
+	"types.IAssetAdministrationShellDescriptor": `types.NewAssetAdministrationShellDescriptor("urn:x")`,
+	"types.ISubmodelDescriptor":                 `types.NewSubmodelDescriptor(nil, "urn:x")`,
+	"types.IReference":                          `types.NewReference(0, nil)`,
+	"types.IQuery":                              `types.NewQuery(types.NewLogicalExpressionFromBooleanLiteral(types.NewBooleanLiteral(true)))`,
+	"io.ReadSeeker":                             `strings.NewReader("")`,
+}
+
+// zero gives the argument of the test for a parameter: an instance of
+// [instances], or the zero value of its type.
 func zero(expr ast.Expr, typeText string) string {
+	if instance, ok := instances[typeText]; ok {
+		return instance
+	}
 	switch expr := expr.(type) {
 	case *ast.StarExpr, *ast.MapType, *ast.FuncType, *ast.InterfaceType:
 		return "nil"
@@ -603,10 +625,9 @@ func zero(expr ast.Expr, typeText string) string {
 // renderTest gives the formatted test of the package.
 func (g *generator) renderTest() ([]byte, error) {
 	code := fmt.Sprintf(`// TestEveryFunctionCallsTheTestingClient checks that every function calls
-// the testing client: called with the zero values, against a server which
-// fails internally, each one gives a violation of its operation, either of
-// a precondition or of the server error, unless the client refuses a nil
-// instance itself.
+// the testing client: called with minimal instances or the zero values,
+// against a server which fails internally, each one gives a violation of its
+// operation, either of a precondition or of the server error.
 func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 for _, function := range []struct {
 name string
@@ -619,9 +640,6 @@ server, _ := golden.NewServer(internalError, internalError)
 server.HTTPClient = history.New(history.Regular).Client(server.HTTPClient)
 var violation *testingclient.ViolationError
 err := function.call(server)
-if errors.Is(err, client.ErrInvalidArgument) {
-continue
-}
 if !errors.As(err, &violation) || violation.Operation != %q+function.name {
 t.Errorf("%%s: expected a violation of the operation, but got: %%v", function.name, err)
 }
@@ -642,6 +660,9 @@ t.Errorf("%%s: expected a violation of the operation, but got: %%v", function.na
 		if regexp.MustCompile(`\b` + name + `\.`).MatchString(code) {
 			imports[name] = importPath
 		}
+	}
+	if strings.Contains(code, "strings.NewReader") {
+		imports["strings"] = "strings"
 	}
 
 	var out bytes.Buffer

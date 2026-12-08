@@ -87,12 +87,6 @@ func TestReadFailingWithAServerError(t *testing.T) {
 	methods(t, transport, "GET")
 }
 
-func TestPostSubmodelStored(t *testing.T) {
-	server, _ := golden.NewServer(effecttest.NotFound(), effecttest.Created(t, effecttest.Motor()), effecttest.Respond(t, effecttest.Motor()))
-	_, err := submodelrepository.PostSubmodel(t.Context(), server, effecttest.Motor())
-	effecttest.Check(t, err, "")
-}
-
 // endregion
 
 // region Elements

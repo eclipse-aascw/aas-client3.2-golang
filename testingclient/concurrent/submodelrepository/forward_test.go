@@ -9,19 +9,20 @@ package submodelrepository
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/golden"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/concurrent/history"
+	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
 
 // TestEveryFunctionCallsTheTestingClient checks that every function calls
-// the testing client: called with the zero values, against a server which
-// fails internally, each one gives a violation of its operation, either of
-// a precondition or of the server error, unless the client refuses a nil
-// instance itself.
+// the testing client: called with minimal instances or the zero values,
+// against a server which fails internally, each one gives a violation of its
+// operation, either of a precondition or of the server error.
 func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 	for _, function := range []struct {
 		name string
@@ -32,7 +33,7 @@ func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 			return err
 		}},
 		{"PostSubmodelElement", func(server client.Server) error {
-			_, err := PostSubmodelElement(t.Context(), server, "", nil)
+			_, err := PostSubmodelElement(t.Context(), server, "", types.NewProperty(0))
 			return err
 		}},
 		{"GetAllSubmodelElementsMetadata", func(server client.Server) error {
@@ -56,14 +57,14 @@ func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 			return err
 		}},
 		{"PostSubmodelElementByPath", func(server client.Server) error {
-			_, err := PostSubmodelElementByPath(t.Context(), server, "", "", nil)
+			_, err := PostSubmodelElementByPath(t.Context(), server, "", "", types.NewProperty(0))
 			return err
 		}},
 		{"PutSubmodelElementByPath", func(server client.Server) error {
-			return PutSubmodelElementByPath(t.Context(), server, "", "", nil)
+			return PutSubmodelElementByPath(t.Context(), server, "", "", types.NewProperty(0))
 		}},
 		{"PatchSubmodelElementByPath", func(server client.Server) error {
-			return PatchSubmodelElementByPath(t.Context(), server, "", "", nil)
+			return PatchSubmodelElementByPath(t.Context(), server, "", "", types.NewProperty(0))
 		}},
 		{"DeleteSubmodelElementByPath", func(server client.Server) error {
 			return DeleteSubmodelElementByPath(t.Context(), server, "", "")
@@ -80,7 +81,7 @@ func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 			return err
 		}},
 		{"PatchSubmodelElementByPathValueOnly", func(server client.Server) error {
-			return PatchSubmodelElementByPathValueOnly(t.Context(), server, "", "", nil)
+			return PatchSubmodelElementByPathValueOnly(t.Context(), server, "", "", types.NewProperty(0))
 		}},
 		{"GetSubmodelElementByPathReference", func(server client.Server) error {
 			_, err := GetSubmodelElementByPathReference(t.Context(), server, "", "")
@@ -98,7 +99,7 @@ func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 			return DeleteFileByPath(t.Context(), server, "", "")
 		}},
 		{"PutFileByPath", func(server client.Server) error {
-			return PutFileByPath(t.Context(), server, "", "", nil, nil)
+			return PutFileByPath(t.Context(), server, "", "", strings.NewReader(""), nil)
 		}},
 		{"InvokeOperation", func(server client.Server) error {
 			_, err := InvokeOperation(t.Context(), server, "", "", nil)
@@ -129,11 +130,11 @@ func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 			return err
 		}},
 		{"QuerySubmodels", func(server client.Server) error {
-			_, err := QuerySubmodels(t.Context(), server, nil, nil)
+			_, err := QuerySubmodels(t.Context(), server, types.NewQuery(types.NewLogicalExpressionFromBooleanLiteral(types.NewBooleanLiteral(true))), nil)
 			return err
 		}},
 		{"QuerySubmodelIDs", func(server client.Server) error {
-			_, err := QuerySubmodelIDs(t.Context(), server, nil, nil)
+			_, err := QuerySubmodelIDs(t.Context(), server, types.NewQuery(types.NewLogicalExpressionFromBooleanLiteral(types.NewBooleanLiteral(true))), nil)
 			return err
 		}},
 		{"GetSubmodelByID", func(server client.Server) error {
@@ -141,10 +142,10 @@ func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 			return err
 		}},
 		{"PutSubmodelByID", func(server client.Server) error {
-			return PutSubmodelByID(t.Context(), server, "", nil)
+			return PutSubmodelByID(t.Context(), server, "", types.NewSubmodel("urn:x"))
 		}},
 		{"PatchSubmodelByID", func(server client.Server) error {
-			return PatchSubmodelByID(t.Context(), server, "", nil)
+			return PatchSubmodelByID(t.Context(), server, "", types.NewSubmodel("urn:x"))
 		}},
 		{"DeleteSubmodelByID", func(server client.Server) error {
 			return DeleteSubmodelByID(t.Context(), server, "")
@@ -158,14 +159,14 @@ func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 			return err
 		}},
 		{"PatchSubmodelByIDMetadata", func(server client.Server) error {
-			return PatchSubmodelByIDMetadata(t.Context(), server, "", nil)
+			return PatchSubmodelByIDMetadata(t.Context(), server, "", types.NewSubmodelMetadata("urn:x"))
 		}},
 		{"GetSubmodelByIDValueOnly", func(server client.Server) error {
 			_, err := GetSubmodelByIDValueOnly(t.Context(), server, "", nil)
 			return err
 		}},
 		{"PatchSubmodelByIDValueOnly", func(server client.Server) error {
-			return PatchSubmodelByIDValueOnly(t.Context(), server, "", nil)
+			return PatchSubmodelByIDValueOnly(t.Context(), server, "", types.NewSubmodel("urn:x"))
 		}},
 		{"GetSubmodelByIDReference", func(server client.Server) error {
 			_, err := GetSubmodelByIDReference(t.Context(), server, "")
@@ -184,7 +185,7 @@ func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 			return err
 		}},
 		{"PostSubmodel", func(server client.Server) error {
-			_, err := PostSubmodel(t.Context(), server, nil)
+			_, err := PostSubmodel(t.Context(), server, types.NewSubmodel("urn:x"))
 			return err
 		}},
 		{"GetAllSubmodelsMetadata", func(server client.Server) error {
@@ -213,9 +214,6 @@ func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 		server.HTTPClient = history.New(history.Regular).Client(server.HTTPClient)
 		var violation *testingclient.ViolationError
 		err := function.call(server)
-		if errors.Is(err, client.ErrInvalidArgument) {
-			continue
-		}
 		if !errors.As(err, &violation) || violation.Operation != "submodelrepository."+function.name {
 			t.Errorf("%s: expected a violation of the operation, but got: %v", function.name, err)
 		}
