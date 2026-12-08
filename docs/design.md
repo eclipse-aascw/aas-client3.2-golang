@@ -1640,13 +1640,14 @@ are set:
 * We use [Eclipse BaSyx Go components][basyx-go], which implement the API
   v3.2, started with the same Docker Compose files as the Python client: the
   three repositories, the two registries, the discovery, the AASX file server
-  and the AAS environment, pinned by their digests, with a configuration
-  without access control and one with Keycloak, OIDC and ABAC.
+  and the AAS environment, pinned by their digests, without access
+  control. The runner can also start FA³ST and the Eclipse AASX Server
+  instead, with the other Compose files of the Python client.
 * The tests read the base URLs from the same environment variables as the
   Python client (`AAS_CLIENT3_2_LIVE_SUBMODEL_REPOSITORY_URL` and so on), so
   one running setup serves both clients. A small program under `internal/`
-  starts the servers, waits until they respond, runs `go test ./livetests/...`
-  and stops the servers.
+  (`go run ./internal/livetests/runner`) starts the servers, waits until
+  they respond, runs `go test ./livetests/...` and stops the servers.
 * The tests are agnostic of the server, so they also run against other
   servers, such as Eclipse BaSyx Java or FA³ST.
 * The known problems of a server are marked, with a note naming the issue of
@@ -1656,10 +1657,12 @@ are set:
   remove the mark, as an unexpected success does in the Python client. The
   marks are the same as in the Python client.
 * The default configuration covers all the operations, the pagination, the
-  content variants, and large file attachments and AASX packages. The OIDC
-  configuration covers obtaining a token with the client credentials flow,
-  403 for missing permissions, expired tokens followed by a refresh and a
-  retry, and invalidating the token while the client is in use.
+  content variants, and large file attachments and AASX packages. The
+  getting-started test runs the examples of the README against the servers.
+  A configuration with Keycloak, OIDC and ABAC (obtaining a token with the
+  client credentials flow, 403 for missing permissions, expired tokens
+  followed by a refresh and a retry) follows together with the Python
+  client, which does not have it yet either.
 
 The live tests run on a developer's machine whenever deemed necessary.
 

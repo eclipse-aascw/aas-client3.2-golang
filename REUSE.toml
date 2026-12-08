@@ -30,3 +30,12 @@ path = ["testdata/openapi/**/*.yaml", "testdata/openapi/**/*.json"]
 precedence = "override"
 SPDX-FileCopyrightText = "Industrial Digital Twin Association e. V."
 SPDX-License-Identifier = "CC-BY-4.0"
+
+# The Docker Compose files and the operation delegate of the live tests are
+# copied unchanged from aas-client3.2-python, so that both clients run against
+# the same setup.
+[[annotations]]
+path = "livetests/docker/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 aas-client3.2-python AUTHORS", "2026 aas-client3.2-golang AUTHORS"]
+SPDX-License-Identifier = "MIT"

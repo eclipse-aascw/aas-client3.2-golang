@@ -53,6 +53,14 @@ pip install -r _dev_scripts/requirements.txt
 python3 _dev_scripts/openapi_to_json.py
 ```
 
+The live tests in `livetests/` run the client against real servers in
+Docker. They are skipped unless their environment variables are set; this
+starts Eclipse BaSyx Go, runs them and stops the servers:
+
+```bash
+go run ./internal/livetests/runner
+```
+
 ## Licensing
 
 The code is licensed under the [MIT License](LICENSE), see
