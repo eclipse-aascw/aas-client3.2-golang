@@ -10,11 +10,13 @@ CC BY 4.0:
 * ``profiles/<ServiceSpecification>/V3.2_SSP-<number>.yaml`` are the normative
   documents of the profiles, ``<ServiceSpecification>/V3.2_SSP-<number>.yaml``.
 
-Do not edit them by hand. Update them with::
+Do not edit them by hand. To update them, copy the files from a new tag of
+``admin-shell-io/aas-specs-api`` with the names above, then write their JSON
+copies (``*.json`` next to each ``*.yaml``), which the checks read::
 
-    python dev/dev_scripts/update_openapi.py
+    python3 _dev_scripts/openapi_to_json.py
 
-The workflow ``.github/workflows/check-openapi.yml`` runs the tests which depend on
-them whenever they change.
+The ``openapi`` job of ``.github/workflows/ci.yml`` checks that the JSON copies
+are up to date.
 
 .. _admin-shell-io/aas-specs-api: https://github.com/admin-shell-io/aas-specs-api

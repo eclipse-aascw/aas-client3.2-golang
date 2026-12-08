@@ -23,13 +23,16 @@ the same design.
 
 ## Status
 
-The client is being designed. The [design document](docs/design.md) describes
-how the operations of the specification map to Go, and how the client is
-tested. The implementation follows once the design is agreed.
+The client implements all the operations of the specification and has not
+been released yet. The [design document](docs/design.md) describes how the
+operations map to Go, and how the client is tested;
+[docs/operations.md](docs/operations.md) lists the function for each
+operation. The package `testingclient` mirrors the client and checks the
+responses of a server against the specification, for testing servers.
 
 ## Appetizer
 
-This is how the client is meant to be used: create a submodel in a Submodel
+This is how the client is used: create a submodel in a Submodel
 Repository, read one of its values, and list all the submodels page by page.
 
 ```go
