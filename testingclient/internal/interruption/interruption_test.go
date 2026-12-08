@@ -105,7 +105,7 @@ func TestCaptureGivesTheRequestOfTheClient(t *testing.T) {
 
 // stalled sends a large request to a server which accepts the connection
 // but never reads, and gives the error of SendCut.
-func stalled(t *testing.T, ctx context.Context) error {
+func stalled(ctx context.Context, t *testing.T) error {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -139,7 +139,7 @@ func stalled(t *testing.T, ctx context.Context) error {
 func TestSendCutStopsAtTheDeadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
-	if err := stalled(t, ctx); !errors.Is(err, context.DeadlineExceeded) {
+	if err := stalled(ctx, t); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected the deadline to end the write, but got: %v", err)
 	}
 }
@@ -147,7 +147,7 @@ func TestSendCutStopsAtTheDeadline(t *testing.T) {
 func TestSendCutStopsWhenCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	time.AfterFunc(200*time.Millisecond, cancel)
-	if err := stalled(t, ctx); !errors.Is(err, context.Canceled) {
+	if err := stalled(ctx, t); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected the cancellation to end the write, but got: %v", err)
 	}
 }

@@ -46,7 +46,8 @@ SPDX-License-Identifier: MIT
   and the Eclipse AASX Server in Docker, and their runner
   (`go run ./internal/livetests/runner`); the servers listen on localhost
   only
-* Add the CI workflow (formatting, vet, generated files, tests, govulncheck
+* Add the CI workflow (formatting, vet, generated files, tests, a check that
+  every package of the testing client is run by its own tests, govulncheck
   and the JSON copies of the OpenAPI)
 * Add golangci-lint to CI, with the configuration in `.golangci.yml`
 * Add REUSE-compliant copyright and license headers, the REUSE check and

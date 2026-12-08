@@ -1431,7 +1431,9 @@ func (t *BearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 
 	resp, err := t.send(req)
-	if err != nil || resp.StatusCode != http.StatusUnauthorized || req.GetBody == nil {
+	// NOTE: A request without a body, such as a GET, has no GetBody either.
+	replayable := req.Body == nil || req.Body == http.NoBody || req.GetBody != nil
+	if err != nil || resp.StatusCode != http.StatusUnauthorized || !replayable {
 		return resp, err
 	}
 
@@ -1442,8 +1444,10 @@ func (t *BearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	t.Provider.Invalidate()
 
 	retry := req.Clone(req.Context())
-	if retry.Body, err = req.GetBody(); err != nil {
-		return nil, err
+	if req.GetBody != nil {
+		if retry.Body, err = req.GetBody(); err != nil {
+			return nil, err
+		}
 	}
 	return t.send(retry)
 }

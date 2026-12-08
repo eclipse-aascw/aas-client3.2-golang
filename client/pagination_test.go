@@ -119,7 +119,10 @@ func TestAllIsLazy(t *testing.T) {
 		t.Fatalf("expected no fetch before the iteration")
 	}
 
-	for range items {
+	for _, err := range items {
+		if err != nil {
+			t.Fatal(err)
+		}
 		break
 	}
 	if !reflect.DeepEqual([]string{"<nil>"}, server.cursors) {

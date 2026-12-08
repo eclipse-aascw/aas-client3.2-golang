@@ -41,7 +41,9 @@ func (t *BearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 
 	resp, err := t.send(req)
-	if err != nil || resp.StatusCode != http.StatusUnauthorized || req.GetBody == nil {
+	// NOTE: A request without a body, such as a GET, has no GetBody either.
+	replayable := req.Body == nil || req.Body == http.NoBody || req.GetBody != nil
+	if err != nil || resp.StatusCode != http.StatusUnauthorized || !replayable {
 		return resp, err
 	}
 
@@ -51,8 +53,10 @@ func (t *BearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	t.Provider.Invalidate()
 
 	retry := req.Clone(req.Context())
-	if retry.Body, err = req.GetBody(); err != nil {
-		return nil, err
+	if req.GetBody != nil {
+		if retry.Body, err = req.GetBody(); err != nil {
+			return nil, err
+		}
 	}
 	return t.send(retry)
 }
@@ -109,5 +113,40 @@ func TestTheRecipeSendsTheTokenOnlyToTheOrigin(t *testing.T) {
 	}
 	if got := <-external; got != "" {
 		t.Fatalf("expected no token at the other host, but got %q", got)
+	}
+}
+
+type rotatingToken struct{ tokens []string }
+
+func (r *rotatingToken) Token(context.Context) (string, error) { return r.tokens[0], nil }
+func (r *rotatingToken) Invalidate()                           { r.tokens = r.tokens[1:] }
+
+func TestTheRecipeRetriesAGetWithANewTokenAfter401(t *testing.T) {
+	var got []string
+	aasServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Header.Get("Authorization"))
+		if r.Header.Get("Authorization") != "Bearer NEW" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"paging_metadata": {}, "result": []}`)
+	}))
+	defer aasServer.Close()
+
+	server := client.Server{
+		HTTPClient: &http.Client{Transport: &BearerTransport{
+			Base:     http.DefaultTransport,
+			Origin:   aasServer.URL,
+			Provider: &rotatingToken{tokens: []string{"OLD", "NEW"}},
+		}},
+		BaseURL: aasServer.URL,
+	}
+
+	if _, err := submodelrepository.GetAllSubmodels(t.Context(), server, nil); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(got, ",") != "Bearer OLD,Bearer NEW" {
+		t.Fatalf("expected the old and then the new token, but got %v", got)
 	}
 }
