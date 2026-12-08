@@ -375,6 +375,61 @@ func content(view View, value any) (string, error) {
 	}
 }
 
+// sameContent compares the contents of the view.
+//
+// The ValueOnly serialization of the specific asset IDs of an entity comes in
+// two forms: the client follows the prose of Part 1, and gives them in their
+// normal serialization, while the OpenAPI of Part 2 and aas-core give an
+// object {name: value} per specific asset ID. Both are accepted, so the
+// values compare also in the OpenAPI form, which drops the other attributes.
+func sameContent(view View, a string, b string) bool {
+	if a == b {
+		return true
+	}
+	if view != Value {
+		return false
+	}
+	namedA, errA := namedSpecificAssetIDs(a)
+	namedB, errB := namedSpecificAssetIDs(b)
+	return errA == nil && errB == nil && namedA == namedB
+}
+
+// namedSpecificAssetIDs gives the serialized ValueOnly value with the
+// specific asset IDs in the form of the OpenAPI, [{name: value}, …].
+func namedSpecificAssetIDs(serialized string) (string, error) {
+	var value any
+	if err := json.Unmarshal([]byte(serialized), &value); err != nil {
+		return "", err
+	}
+	var name func(value any)
+	name = func(value any) {
+		switch casted := value.(type) {
+		case []any:
+			for _, item := range casted {
+				name(item)
+			}
+		case map[string]any:
+			for key, item := range casted {
+				name(item)
+				items, ok := item.([]any)
+				if key != "specificAssetIds" || !ok {
+					continue
+				}
+				for i, specificAssetID := range items {
+					object, _ := specificAssetID.(map[string]any)
+					n, nameOK := object["name"].(string)
+					v, valueOK := object["value"].(string)
+					if nameOK && valueOK {
+						items[i] = map[string]any{n: v}
+					}
+				}
+			}
+		}
+	}
+	name(value)
+	return marshal(value)
+}
+
 // read reads the view through the route; a rejection by the server is an
 // outcome, any other error is returned.
 func read(ctx context.Context, route Route, view View, idShortPath *string) (outcome, error) {
@@ -555,7 +610,7 @@ func Disagreements(ctx context.Context, routes []Route) ([]string, error) {
 			if expected.statusCode != 200 {
 				result = append(result, fmt.Sprintf("%s of %s through the %s: %d, although its normal view is given",
 					view, where(idShortPath), first.Name, expected.statusCode))
-			} else if want, ok := derivedViews[view]; ok && expected.content != want {
+			} else if want, ok := derivedViews[view]; ok && !sameContent(view, expected.content, want) {
 				result = append(result, fmt.Sprintf(
 					"%s of %s through the %s does not follow from its normal view: %s instead of %s",
 					view, where(idShortPath), first.Name, expected.content, want))
@@ -586,7 +641,7 @@ func Disagreements(ctx context.Context, routes []Route) ([]string, error) {
 				if err != nil {
 					return nil, err
 				}
-				if got != expected {
+				if got.statusCode != expected.statusCode || !sameContent(view, got.content, expected.content) {
 					result = append(result, fmt.Sprintf("%s of %s: the %s gives %v, but the %s gives %v",
 						view, where(idShortPath), route.Name, got, first.Name, expected))
 				}
