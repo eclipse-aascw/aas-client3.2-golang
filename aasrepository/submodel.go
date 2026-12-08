@@ -57,7 +57,11 @@ func buildGetSubmodelByID(
 	if options == nil {
 		options = &GetSubmodelByIDOptions{}
 	}
-	return submodelops.BuildGetSubmodelByID(ctx, baseURL, submodelPath(aasIdentifier, submodelIdentifier), submodelops.Params{Level: options.Level, Extent: options.Extent})
+	path, err := submodelPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetSubmodelByID(ctx, baseURL, path, submodelops.Params{Level: options.Level, Extent: options.Extent})
 }
 
 func parseGetSubmodelByID(response *http.Response) (types.ISubmodel, error) {
@@ -95,7 +99,11 @@ func buildPutSubmodelByID(
 	submodelIdentifier string,
 	submodel types.ISubmodel,
 ) (*http.Request, error) {
-	return submodelops.BuildPutSubmodelByID(ctx, baseURL, submodelPath(aasIdentifier, submodelIdentifier), submodel)
+	path, err := submodelPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildPutSubmodelByID(ctx, baseURL, path, submodel)
 }
 
 func parsePutSubmodelByID(response *http.Response) error {
@@ -133,7 +141,11 @@ func buildPatchSubmodel(
 	submodelIdentifier string,
 	submodel types.ISubmodel,
 ) (*http.Request, error) {
-	return submodelops.BuildPatchSubmodelByID(ctx, baseURL, submodelPath(aasIdentifier, submodelIdentifier), submodel, submodelops.Params{})
+	path, err := submodelPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildPatchSubmodelByID(ctx, baseURL, path, submodel, submodelops.Params{})
 }
 
 func parsePatchSubmodel(response *http.Response) error {
@@ -169,7 +181,11 @@ func buildDeleteSubmodelByID(
 	aasIdentifier string,
 	submodelIdentifier string,
 ) (*http.Request, error) {
-	return submodelops.BuildDeleteSubmodelByID(ctx, baseURL, submodelPath(aasIdentifier, submodelIdentifier))
+	path, err := submodelPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildDeleteSubmodelByID(ctx, baseURL, path)
 }
 
 func parseDeleteSubmodelByID(response *http.Response) error {
@@ -205,7 +221,11 @@ func buildGetSubmodelByIDMetadata(
 	aasIdentifier string,
 	submodelIdentifier string,
 ) (*http.Request, error) {
-	return submodelops.BuildGetSubmodelByIDMetadata(ctx, baseURL, submodelPath(aasIdentifier, submodelIdentifier))
+	path, err := submodelPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetSubmodelByIDMetadata(ctx, baseURL, path)
 }
 
 func parseGetSubmodelByIDMetadata(response *http.Response) (types.ISubmodelMetadata, error) {
@@ -243,7 +263,11 @@ func buildPatchSubmodelByIDMetadata(
 	submodelIdentifier string,
 	submodelMetadata types.ISubmodelMetadata,
 ) (*http.Request, error) {
-	return submodelops.BuildPatchSubmodelByIDMetadata(ctx, baseURL, submodelPath(aasIdentifier, submodelIdentifier), submodelMetadata)
+	path, err := submodelPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildPatchSubmodelByIDMetadata(ctx, baseURL, path, submodelMetadata)
 }
 
 func parsePatchSubmodelByIDMetadata(response *http.Response) error {
@@ -295,7 +319,11 @@ func buildGetSubmodelByIDValueOnly(
 	if options == nil {
 		options = &GetSubmodelByIDValueOnlyOptions{}
 	}
-	return submodelops.BuildGetSubmodelByIDValueOnly(ctx, baseURL, submodelPath(aasIdentifier, submodelIdentifier), submodelops.Params{Level: options.Level, Extent: options.Extent})
+	path, err := submodelPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetSubmodelByIDValueOnly(ctx, baseURL, path, submodelops.Params{Level: options.Level, Extent: options.Extent})
 }
 
 func parseGetSubmodelByIDValueOnly(response *http.Response) (types.JsonObject, error) {
@@ -336,7 +364,11 @@ func buildPatchSubmodelByIDValueOnly(
 	submodelIdentifier string,
 	submodel types.ISubmodel,
 ) (*http.Request, error) {
-	return submodelops.BuildPatchSubmodelByIDValueOnly(ctx, baseURL, submodelPath(aasIdentifier, submodelIdentifier), submodel, submodelops.Params{})
+	path, err := submodelPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildPatchSubmodelByIDValueOnly(ctx, baseURL, path, submodel, submodelops.Params{})
 }
 
 func parsePatchSubmodelByIDValueOnly(response *http.Response) error {
@@ -372,7 +404,11 @@ func buildGetSubmodelByIDReference(
 	aasIdentifier string,
 	submodelIdentifier string,
 ) (*http.Request, error) {
-	return submodelops.BuildGetSubmodelByIDReference(ctx, baseURL, submodelPath(aasIdentifier, submodelIdentifier))
+	path, err := submodelPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetSubmodelByIDReference(ctx, baseURL, path)
 }
 
 func parseGetSubmodelByIDReference(response *http.Response) (types.IReference, error) {
@@ -420,7 +456,11 @@ func buildGetSubmodelByIDPath(
 	if options == nil {
 		options = &GetSubmodelByIDPathOptions{}
 	}
-	return submodelops.BuildGetSubmodelByIDPath(ctx, baseURL, submodelPath(aasIdentifier, submodelIdentifier), submodelops.Params{Level: options.Level})
+	path, err := submodelPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetSubmodelByIDPath(ctx, baseURL, path, submodelops.Params{Level: options.Level})
 }
 
 func parseGetSubmodelByIDPath(response *http.Response) ([]string, error) {

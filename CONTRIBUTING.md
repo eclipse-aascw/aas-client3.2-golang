@@ -35,7 +35,8 @@ Run the same checks as CI:
 gofmt -l .
 go vet ./...
 go generate ./...
-go test ./...
+go test -race ./...
+bash _dev_scripts/check_testingclient_coverage.sh
 ```
 
 CI also runs [golangci-lint](https://golangci-lint.run/) with the
@@ -45,7 +46,9 @@ configuration in [.golangci.yml](.golangci.yml):
 golangci-lint run ./...
 ```
 
-`gofmt` should print nothing, and `go generate` should leave no changes
+`gofmt` should print nothing, the script should find no package of the
+testing client without coverage from its own tests, and `go generate` should
+leave no changes
 (`git diff`): it regenerates the list of the functions for the conformance
 check, the functions of the profiles,
 [docs/operations.md](docs/operations.md) and the packages of the concurrent

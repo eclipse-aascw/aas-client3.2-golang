@@ -57,9 +57,13 @@ func buildGetAllSubmodelDescriptorsThroughSuperpath(
 	if options == nil {
 		options = &GetAllSubmodelDescriptorsThroughSuperpathOptions{}
 	}
+	path, err := submodelDescriptorsPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewRequest(
 		ctx, http.MethodGet,
-		exchange.URL(baseURL, submodelDescriptorsPath(aasIdentifier), query.Page(options.Limit, options.Cursor).Encode()),
+		exchange.URL(baseURL, path, query.Page(options.Limit, options.Cursor).Encode()),
 		nil,
 	)
 }
@@ -101,8 +105,12 @@ func buildPostSubmodelDescriptorThroughSuperpath(
 	if submodelDescriptor == nil {
 		return nil, exchange.InvalidArgument("expected a submodel descriptor, but got nil")
 	}
+	path, err := submodelDescriptorsPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewDescriptorRequest(
-		ctx, http.MethodPost, exchange.URL(baseURL, submodelDescriptorsPath(aasIdentifier), ""), submodelDescriptor,
+		ctx, http.MethodPost, exchange.URL(baseURL, path, ""), submodelDescriptor,
 	)
 }
 
@@ -139,7 +147,11 @@ func GetSubmodelDescriptorByIDThroughSuperpath(
 func buildGetSubmodelDescriptorByIDThroughSuperpath(
 	ctx context.Context, baseURL string, aasIdentifier string, submodelIdentifier string,
 ) (*http.Request, error) {
-	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, submodelDescriptorPath(aasIdentifier, submodelIdentifier), ""), nil)
+	path, err := submodelDescriptorPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, path, ""), nil)
 }
 
 func parseGetSubmodelDescriptorByIDThroughSuperpath(response *http.Response) (types.ISubmodelDescriptor, error) {
@@ -183,8 +195,12 @@ func buildPutSubmodelDescriptorByIDThroughSuperpath(
 	if submodelDescriptor == nil {
 		return nil, exchange.InvalidArgument("expected a submodel descriptor, but got nil")
 	}
+	path, err := submodelDescriptorPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewDescriptorRequest(
-		ctx, http.MethodPut, exchange.URL(baseURL, submodelDescriptorPath(aasIdentifier, submodelIdentifier), ""), submodelDescriptor,
+		ctx, http.MethodPut, exchange.URL(baseURL, path, ""), submodelDescriptor,
 	)
 }
 
@@ -219,7 +235,11 @@ func DeleteSubmodelDescriptorByIDThroughSuperpath(
 func buildDeleteSubmodelDescriptorByIDThroughSuperpath(
 	ctx context.Context, baseURL string, aasIdentifier string, submodelIdentifier string,
 ) (*http.Request, error) {
-	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, submodelDescriptorPath(aasIdentifier, submodelIdentifier), ""), nil)
+	path, err := submodelDescriptorPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, path, ""), nil)
 }
 
 func parseDeleteSubmodelDescriptorByIDThroughSuperpath(response *http.Response) error {

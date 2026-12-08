@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -18,7 +20,8 @@ import (
 )
 
 // NOTE: TokenProvider, BearerTransport and originOf are the recipe of
-// docs/design.md (section Token Revocation); keep them the same.
+// docs/design.md (section Token Revocation); TestTheRecipeIsTheDesign checks
+// that they are the same.
 
 type TokenProvider interface {
 	Token(ctx context.Context) (string, error)
@@ -149,4 +152,44 @@ func TestTheRecipeRetriesAGetWithANewTokenAfter401(t *testing.T) {
 	if strings.Join(got, ",") != "Bearer OLD,Bearer NEW" {
 		t.Fatalf("expected the old and then the new token, but got %v", got)
 	}
+}
+
+// TestTheRecipeIsTheDesign checks that the copy of the recipe above is the
+// code of the design, apart from comments and blank lines.
+func TestTheRecipeIsTheDesign(t *testing.T) {
+	design, err := os.ReadFile("../docs/design.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	match := regexp.MustCompile("(?s)```go\n(type TokenProvider interface.*?)```").FindSubmatch(design)
+	if match == nil {
+		t.Fatal("Expected a Go block with type TokenProvider in the design")
+	}
+
+	source, err := os.ReadFile("auth_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := strings.Index(string(source), "\ntype TokenProvider interface")
+	end := strings.Index(string(source), "\ntype staticToken string")
+	if start < 0 || end < start {
+		t.Fatal("Expected the recipe before type staticToken in auth_test.go")
+	}
+
+	if want, got := codeLines(string(match[1])), codeLines(string(source[start:end])); got != want {
+		t.Fatalf("Expected the recipe of auth_test.go to be the one of the design:\n%s\nbut got:\n%s", want, got)
+	}
+}
+
+// codeLines gives the lines of code without the comment lines and the blank
+// lines.
+func codeLines(code string) string {
+	var lines []string
+	for line := range strings.Lines(code) {
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" && !strings.HasPrefix(trimmed, "//") {
+			lines = append(lines, line)
+		}
+	}
+	return strings.Join(lines, "")
 }

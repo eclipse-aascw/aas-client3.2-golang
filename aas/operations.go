@@ -48,7 +48,11 @@ func buildInvokeOperationSync(
 	idShortPath string,
 	operationRequest types.IOperationRequest,
 ) (*http.Request, error) {
-	return submodelops.BuildInvokeOperation(ctx, baseURL, submodelPath(submodelIdentifier), idShortPath, operationRequest)
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildInvokeOperation(ctx, baseURL, path, idShortPath, operationRequest)
 }
 
 func parseInvokeOperationSync(response *http.Response) (types.IOperationResult, error) {
@@ -89,7 +93,11 @@ func buildInvokeOperationSyncValueOnly(
 	idShortPath string,
 	operationRequest types.IOperationRequestValueOnly,
 ) (*http.Request, error) {
-	return submodelops.BuildInvokeOperationValueOnly(ctx, baseURL, submodelPath(submodelIdentifier), idShortPath, operationRequest)
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildInvokeOperationValueOnly(ctx, baseURL, path, idShortPath, operationRequest)
 }
 
 func parseInvokeOperationSyncValueOnly(response *http.Response) (types.IOperationResultValueOnly, error) {
@@ -151,7 +159,11 @@ func buildInvokeOperationAsync(
 	idShortPath string,
 	operationRequest types.IOperationRequestAsync,
 ) (*http.Request, error) {
-	return submodelops.BuildInvokeOperationAsync(ctx, baseURL, submodelPath(submodelIdentifier), idShortPath, operationRequest)
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildInvokeOperationAsync(ctx, baseURL, path, idShortPath, operationRequest)
 }
 
 func parseInvokeOperationAsync(response *http.Response) (types.IOperationHandle, error) {
@@ -190,7 +202,11 @@ func buildInvokeOperationAsyncValueOnly(
 	idShortPath string,
 	operationRequest types.IOperationRequestAsyncValueOnly,
 ) (*http.Request, error) {
-	return submodelops.BuildInvokeOperationAsyncValueOnly(ctx, baseURL, submodelPath(submodelIdentifier), idShortPath, operationRequest)
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildInvokeOperationAsyncValueOnly(ctx, baseURL, path, idShortPath, operationRequest)
 }
 
 func parseInvokeOperationAsyncValueOnly(response *http.Response) (types.IOperationHandle, error) {
@@ -234,7 +250,11 @@ func buildGetOperationAsyncStatus(
 	idShortPath string,
 	handleID string,
 ) (*http.Request, error) {
-	return submodelops.BuildGetOperationAsyncStatus(ctx, baseURL, submodelPath(submodelIdentifier), idShortPath, handleID)
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetOperationAsyncStatus(ctx, baseURL, path, idShortPath, handleID)
 }
 
 func parseGetOperationAsyncStatus(response *http.Response) (types.IBaseOperationResult, error) {
@@ -272,7 +292,11 @@ func buildGetOperationAsyncResult(
 	idShortPath string,
 	handleID string,
 ) (*http.Request, error) {
-	return submodelops.BuildGetOperationAsyncResult(ctx, baseURL, submodelPath(submodelIdentifier), idShortPath, handleID)
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetOperationAsyncResult(ctx, baseURL, path, idShortPath, handleID)
 }
 
 func parseGetOperationAsyncResult(response *http.Response) (types.IOperationResult, error) {
@@ -311,7 +335,11 @@ func buildGetOperationAsyncResultValueOnly(
 	idShortPath string,
 	handleID string,
 ) (*http.Request, error) {
-	return submodelops.BuildGetOperationAsyncResultValueOnly(ctx, baseURL, submodelPath(submodelIdentifier), idShortPath, handleID)
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetOperationAsyncResultValueOnly(ctx, baseURL, path, idShortPath, handleID)
 }
 
 func parseGetOperationAsyncResultValueOnly(response *http.Response) (types.IOperationResultValueOnly, error) {

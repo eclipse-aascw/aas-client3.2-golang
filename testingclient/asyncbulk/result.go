@@ -30,7 +30,7 @@ func BulkGetAsyncResult(
 	handleID string,
 ) error {
 	c := check.Begin(ctx, server, "asyncbulk.BulkGetAsyncResult")
-	c.Identifier("handleID", handleID)
+	c.PathSegment("handleID", handleID)
 	return check.DoNone(c, func(s client.Server) error {
 		return asyncbulk.BulkGetAsyncResult(ctx, s, handleID)
 	}, nil)

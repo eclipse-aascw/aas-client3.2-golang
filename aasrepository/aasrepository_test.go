@@ -534,3 +534,14 @@ func TestNilPayloadsAreRefused(t *testing.T) {
 		t.Fatalf("expected no request")
 	}
 }
+
+func TestEmptySubmodelReferenceIsRefused(t *testing.T) {
+	server, transport := golden.NewServer()
+	err := aasrepository.DeleteSubmodelReference(t.Context(), server, aasID, "")
+	if !errors.Is(err, client.ErrInvalidArgument) {
+		t.Fatalf("expected ErrInvalidArgument, but got %v", err)
+	}
+	if len(transport.Exchanges()) != 0 {
+		t.Fatalf("expected no request")
+	}
+}

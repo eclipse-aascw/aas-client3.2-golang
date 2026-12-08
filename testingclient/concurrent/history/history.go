@@ -42,28 +42,56 @@ import (
 )
 
 // Consistency is a guarantee of a register which the history can check.
-type Consistency = record.Consistency
+type Consistency int
 
 // The guarantees, weakest first.
 const (
 	// NotInvented means that every read gives a value which somebody wrote.
-	NotInvented = record.NotInvented
+	NotInvented Consistency = iota + 1
 
 	// Regular means that every read gives the last completed write, or an
 	// overlapping one.
-	Regular = record.Regular
+	Regular
 
 	// Atomic means regular, and the reads never go back in time.
-	Atomic = record.Atomic
+	Atomic
 )
+
+// String gives the name of the guarantee, such as "not invented".
+func (c Consistency) String() string {
+	return record.Consistency(c).String()
+}
 
 // Key identifies a resource, such as a submodel by its identifier at the
 // base URL of its server.
-type Key = record.Key
+type Key struct {
+	// Kind of the resource, such as "submodel".
+	Kind string
+
+	// BaseURL of the server which serves the resource.
+	BaseURL string
+
+	// ID is the identifier of the resource.
+	ID string
+}
+
+// String describes the resource for a message.
+func (k Key) String() string {
+	return record.Key(k).String()
+}
 
 // Violation describes a read which a register of the given consistency does
 // not allow.
-type Violation = record.Violation
+type Violation struct {
+	// Consistency is the weakest guarantee which the read violates.
+	Consistency Consistency
+
+	// Key is the resource which was read.
+	Key Key
+
+	// Message explains the violation.
+	Message string
+}
 
 // History records the writes and the reads of the concurrent testing client.
 //
@@ -87,12 +115,12 @@ type History struct {
 // New gives an empty history which expects the server to give the guarantee
 // expected; Regular is what the users assume at least.
 func New(expected Consistency) *History {
-	return &History{record: record.New(expected)}
+	return &History{record: record.New(record.Consistency(expected))}
 }
 
 // Expected gives the guarantee which the server must give.
 func (h *History) Expected() Consistency {
-	return h.record.Expected()
+	return Consistency(h.record.Expected())
 }
 
 // Client gives a shallow copy of httpClient (http.DefaultClient if nil)
@@ -106,11 +134,17 @@ func (h *History) Client(httpClient *http.Client) *http.Client {
 // Violations lists all the violations so far, including the ones which were
 // only recorded.
 func (h *History) Violations() []Violation {
-	return h.record.Violations()
+	recorded := h.record.Violations()
+	violations := make([]Violation, len(recorded))
+	for i, v := range recorded {
+		violations[i] = Violation{Consistency: Consistency(v.Consistency), Key: Key(v.Key), Message: v.Message}
+	}
+	return violations
 }
 
 // StrongestKept gives the strongest guarantee which no read violated so far;
 // ok is false if some read gave an invented value.
 func (h *History) StrongestKept() (strongest Consistency, ok bool) {
-	return h.record.StrongestKept()
+	kept, ok := h.record.StrongestKept()
+	return Consistency(kept), ok
 }

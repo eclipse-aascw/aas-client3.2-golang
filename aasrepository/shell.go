@@ -45,7 +45,11 @@ func buildGetAssetAdministrationShellByID(
 	baseURL string,
 	aasIdentifier string,
 ) (*http.Request, error) {
-	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, shellPath(aasIdentifier), ""), nil)
+	path, err := shellPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, path, ""), nil)
 }
 
 func parseGetAssetAdministrationShellByID(response *http.Response) (types.IAssetAdministrationShell, error) {
@@ -87,7 +91,11 @@ func buildPutAssetAdministrationShellByID(
 	if assetAdministrationShell == nil {
 		return nil, exchange.InvalidArgument("expected an Asset Administration Shell, but got nil")
 	}
-	return jsonbody.NewInstanceRequest(ctx, http.MethodPut, exchange.URL(baseURL, shellPath(aasIdentifier), ""), assetAdministrationShell)
+	path, err := shellPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewInstanceRequest(ctx, http.MethodPut, exchange.URL(baseURL, path, ""), assetAdministrationShell)
 }
 
 func parsePutAssetAdministrationShellByID(response *http.Response) error {
@@ -124,7 +132,11 @@ func buildDeleteAssetAdministrationShellByID(
 	baseURL string,
 	aasIdentifier string,
 ) (*http.Request, error) {
-	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, shellPath(aasIdentifier), ""), nil)
+	path, err := shellPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, path, ""), nil)
 }
 
 func parseDeleteAssetAdministrationShellByID(response *http.Response) error {
@@ -158,7 +170,11 @@ func buildGetAssetAdministrationShellByIDReference(
 	baseURL string,
 	aasIdentifier string,
 ) (*http.Request, error) {
-	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, shellPath(aasIdentifier)+"/$reference", ""), nil)
+	path, err := shellPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, path+"/$reference", ""), nil)
 }
 
 func parseGetAssetAdministrationShellByIDReference(response *http.Response) (types.IReference, error) {
@@ -213,7 +229,11 @@ func buildGetAssetAdministrationShellVersionByIDAndDate(
 	if options == nil {
 		options = &GetAssetAdministrationShellVersionByIDAndDateOptions{}
 	}
-	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, shellPath(aasIdentifier)+"/$history", query.Date(options.Date).Encode()), nil)
+	path, err := shellPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, path+"/$history", query.Date(options.Date).Encode()), nil)
 }
 
 func parseGetAssetAdministrationShellVersionByIDAndDate(response *http.Response) (types.IAssetAdministrationShell, error) {
@@ -257,7 +277,11 @@ func buildGetAssetAdministrationShellByIDSigned(
 	baseURL string,
 	aasIdentifier string,
 ) (*http.Request, error) {
-	return signed.NewRequest(ctx, exchange.URL(baseURL, shellPath(aasIdentifier)+"/$signed", ""))
+	path, err := shellPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return signed.NewRequest(ctx, exchange.URL(baseURL, path+"/$signed", ""))
 }
 
 func parseGetAssetAdministrationShellByIDSigned(response *http.Response) (string, error) {

@@ -145,6 +145,39 @@ func TestErrorBodyIsTruncated(t *testing.T) {
 	}
 }
 
+// roundTripper answers every request with its function.
+type roundTripper func(*http.Request) (*http.Response, error)
+
+func (f roundTripper) RoundTrip(request *http.Request) (*http.Response, error) { return f(request) }
+
+func TestDoTruncatesTheErrorBody(t *testing.T) {
+	body := &countingReader{remaining: 64 * 1024 * 1000}
+	server := client.Server{HTTPClient: &http.Client{Transport: roundTripper(func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: 500,
+			Header:     http.Header{"Content-Type": {"text/plain"}},
+			Body:       io.NopCloser(body),
+		}, nil
+	})}}
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/submodels", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := exchange.Do(server, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := io.ReadAll(got.Body)
+	if err != nil || len(read) != exchange.MaxErrorBodySize {
+		t.Fatalf("expected a body of %d bytes, but got %d, %v", exchange.MaxErrorBodySize, len(read), err)
+	}
+	// The rest of the body must not be read.
+	if body.read > exchange.MaxErrorBodySize+64*1024 {
+		t.Fatalf("expected the rest of the body unread, but read %d bytes", body.read)
+	}
+}
+
 func TestUnexpectedResponseMessage(t *testing.T) {
 	err := exchange.Unexpected(response(200, "{", "application/json"), []byte("{"), errors.New("expecting value"))
 	if err.Error() != "failed to de-serialize the response with the status code 200: expecting value" {
@@ -184,5 +217,14 @@ func TestPathSegment(t *testing.T) {
 		if _, err := exchange.PathSegment("ID-short path", text); !errors.Is(err, client.ErrInvalidArgument) {
 			t.Fatalf("%q: expected an ErrInvalidArgument, but got %v", text, err)
 		}
+	}
+}
+
+func TestIDSegment(t *testing.T) {
+	if got, err := exchange.IDSegment("submodel identifier", "."); err != nil || got != "Lg" {
+		t.Fatalf("unexpected encoding: %q, %v", got, err)
+	}
+	if _, err := exchange.IDSegment("submodel identifier", ""); !errors.Is(err, client.ErrInvalidArgument) {
+		t.Fatalf("expected an ErrInvalidArgument, but got %v", err)
 	}
 }

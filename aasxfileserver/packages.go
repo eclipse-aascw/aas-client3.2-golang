@@ -159,8 +159,12 @@ func GetAASXByPackageID(
 func buildGetAASXByPackageID(
 	ctx context.Context, baseURL string, packageID string,
 ) (*http.Request, error) {
+	path, err := packagePath(packageID)
+	if err != nil {
+		return nil, err
+	}
 	request, err := http.NewRequestWithContext(
-		ctx, http.MethodGet, exchange.URL(baseURL, packagePath(packageID), ""), http.NoBody,
+		ctx, http.MethodGet, exchange.URL(baseURL, path, ""), http.NoBody,
 	)
 	if err != nil {
 		return nil, exchange.InvalidArgument("the request can not be built: %v", err)
@@ -219,8 +223,12 @@ func buildPutAASXByPackageID(
 	if options == nil {
 		options = &PutAASXByPackageIDOptions{}
 	}
+	path, err := packagePath(packageID)
+	if err != nil {
+		return nil, err
+	}
 	return newUploadRequest(
-		ctx, http.MethodPut, exchange.URL(baseURL, packagePath(packageID), ""),
+		ctx, http.MethodPut, exchange.URL(baseURL, path, ""),
 		content, options.AASIDs, options.FileName,
 	)
 }
@@ -253,7 +261,11 @@ func DeleteAASXByPackageID(
 func buildDeleteAASXByPackageID(
 	ctx context.Context, baseURL string, packageID string,
 ) (*http.Request, error) {
-	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, packagePath(packageID), ""), nil)
+	path, err := packagePath(packageID)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, path, ""), nil)
 }
 
 func parseDeleteAASXByPackageID(response *http.Response) error {

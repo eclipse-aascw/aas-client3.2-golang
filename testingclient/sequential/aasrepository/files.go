@@ -12,7 +12,6 @@ import (
 	base "github.com/eclipse-aascw/aas-client3.2-golang/testingclient/aasrepository"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/internal/snapshot"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/sequential/internal/effect"
-	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
 
 // GetFileByPath downloads the content of the file or blob element at the
@@ -62,11 +61,7 @@ func PutFileByPath(
 	}
 	return effect.RunNone(server, "aasrepository.PutFileByPath", storedSubmodel(ctx, server, aasIdentifier, submodelIdentifier), func(s client.Server) error {
 		return base.PutFileByPath(ctx, s, aasIdentifier, submodelIdentifier, idShortPath, content, options)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.ChangedOnlyIn(before.Value, after.Value, idShortPath, "value", "contentType"),
-			"The upload changes at most the path and the content type of the file element")
-		c.Ensure(snapshot.HasDigest(effect.Read(c, storedFile(ctx, server, aasIdentifier, submodelIdentifier, idShortPath)), digest), "The server gives back the uploaded content")
-	})
+	}, effect.FilePut(idShortPath, digest, storedFile(ctx, server, aasIdentifier, submodelIdentifier, idShortPath)))
 }
 
 // DeleteFileByPath deletes the content of the file element at the ID-short
@@ -85,9 +80,5 @@ func DeleteFileByPath(
 ) error {
 	return effect.RunNone(server, "aasrepository.DeleteFileByPath", storedSubmodel(ctx, server, aasIdentifier, submodelIdentifier), func(s client.Server) error {
 		return base.DeleteFileByPath(ctx, s, aasIdentifier, submodelIdentifier, idShortPath)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.ChangedOnlyIn(before.Value, after.Value, idShortPath, "value", "contentType"),
-			"The deletion changes at most the path and the content type of the file element")
-		c.Ensure(!effect.Read(c, storedFile(ctx, server, aasIdentifier, submodelIdentifier, idShortPath)).Exists, "The deleted file is gone")
-	})
+	}, effect.FileDeleted(idShortPath, storedFile(ctx, server, aasIdentifier, submodelIdentifier, idShortPath)))
 }

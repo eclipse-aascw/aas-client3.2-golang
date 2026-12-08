@@ -31,6 +31,10 @@ import (
 
 // conceptDescriptionPath gives the path of the concept description with the
 // identifier.
-func conceptDescriptionPath(cdIdentifier string) string {
-	return "/concept-descriptions/" + exchange.EncodeID(cdIdentifier)
+func conceptDescriptionPath(cdIdentifier string) (string, error) {
+	segment, err := exchange.IDSegment("concept description identifier", cdIdentifier)
+	if err != nil {
+		return "", err
+	}
+	return "/concept-descriptions/" + segment, nil
 }

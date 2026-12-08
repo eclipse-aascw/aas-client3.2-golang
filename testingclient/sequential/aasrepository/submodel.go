@@ -47,10 +47,7 @@ func PutSubmodelByID(
 ) error {
 	return effect.RunNone(server, "aasrepository.PutSubmodelByID", storedSubmodel(ctx, server, aasIdentifier, submodelIdentifier), func(s client.Server) error {
 		return base.PutSubmodelByID(ctx, s, aasIdentifier, submodelIdentifier, submodel)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Created(before.Exists, "submodel")
-		c.Ensure(snapshot.Same(submodel, after.Value), "The server stores the submodel as sent")
-	})
+	}, effect.SubmodelPut(submodel))
 }
 
 // PatchSubmodel updates the submodel with the given identifier through the
@@ -69,10 +66,7 @@ func PatchSubmodel(
 ) error {
 	return effect.RunNone(server, "aasrepository.PatchSubmodel", storedSubmodel(ctx, server, aasIdentifier, submodelIdentifier), func(s client.Server) error {
 		return base.PatchSubmodel(ctx, s, aasIdentifier, submodelIdentifier, submodel)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(before.Exists, "Part 2 updates an existing submodel with a patch, it does not create one")
-		c.Ensure(after.Exists, "The patched submodel still exists")
-	})
+	}, effect.SubmodelPatched)
 }
 
 // DeleteSubmodelByID deletes the submodel with the given identifier through
@@ -91,7 +85,7 @@ func DeleteSubmodelByID(
 	return effect.RunNone(server, "aasrepository.DeleteSubmodelByID", storedSubmodel(ctx, server, aasIdentifier, submodelIdentifier), func(s client.Server) error {
 		return base.DeleteSubmodelByID(ctx, s, aasIdentifier, submodelIdentifier)
 	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(!after.Exists, "The deleted submodel is gone")
+		effect.SubmodelDeleted(c, before, after)
 		c.Ensure(!snapshot.RefersTo(effect.Read(c, storedShell(ctx, server, aasIdentifier)).Value, submodelIdentifier),
 			"The OpenAPI deletes the submodel from the shell and the repository, so the shell no longer refers to it")
 	})
@@ -126,9 +120,7 @@ func PatchSubmodelByIDMetadata(
 ) error {
 	return effect.RunNone(server, "aasrepository.PatchSubmodelByIDMetadata", storedSubmodel(ctx, server, aasIdentifier, submodelIdentifier), func(s client.Server) error {
 		return base.PatchSubmodelByIDMetadata(ctx, s, aasIdentifier, submodelIdentifier, submodelMetadata)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.MetadataPatched(before.Value, after.Value, nil), "The patch of the metadata leaves the submodel elements as they were")
-	})
+	}, effect.SubmodelMetadataPatched)
 }
 
 // GetSubmodelByIDValueOnlyOptions are the optional parameters of
@@ -169,10 +161,7 @@ func PatchSubmodelByIDValueOnly(
 ) error {
 	return effect.RunNone(server, "aasrepository.PatchSubmodelByIDValueOnly", storedSubmodel(ctx, server, aasIdentifier, submodelIdentifier), func(s client.Server) error {
 		return base.PatchSubmodelByIDValueOnly(ctx, s, aasIdentifier, submodelIdentifier, submodel)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.ValuesPatched(before.Value, after.Value, nil), "The patch of the values changes nothing but the values")
-		c.Ensure(snapshot.ValuesStored(submodel, after.Value, nil), "The normal view of the submodel gives back the values which were patched")
-	})
+	}, effect.SubmodelValuesPatched(submodel))
 }
 
 // GetSubmodelByIDReference gets a reference to the submodel with the given

@@ -178,8 +178,12 @@ func GetAllAssetLinksByID(
 }
 
 func buildGetAllAssetLinksByID(ctx context.Context, baseURL string, aasIdentifier string) (*http.Request, error) {
+	path, err := assetLinksPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewRequest(
-		ctx, http.MethodGet, exchange.URL(baseURL, assetLinksPath(aasIdentifier), ""), nil,
+		ctx, http.MethodGet, exchange.URL(baseURL, path, ""), nil,
 	)
 }
 
@@ -220,8 +224,12 @@ func PostAllAssetLinksByID(
 func buildPostAllAssetLinksByID(
 	ctx context.Context, baseURL string, aasIdentifier string, specificAssetIDs []types.ISpecificAssetID,
 ) (*http.Request, error) {
+	path, err := assetLinksPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewArrayRequest(
-		ctx, http.MethodPost, exchange.URL(baseURL, assetLinksPath(aasIdentifier), ""),
+		ctx, http.MethodPost, exchange.URL(baseURL, path, ""),
 		specificAssetIDs, "specific asset ID",
 	)
 }
@@ -256,8 +264,12 @@ func DeleteAllAssetLinksByID(
 }
 
 func buildDeleteAllAssetLinksByID(ctx context.Context, baseURL string, aasIdentifier string) (*http.Request, error) {
+	path, err := assetLinksPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewRequest(
-		ctx, http.MethodDelete, exchange.URL(baseURL, assetLinksPath(aasIdentifier), ""), nil,
+		ctx, http.MethodDelete, exchange.URL(baseURL, path, ""), nil,
 	)
 }
 

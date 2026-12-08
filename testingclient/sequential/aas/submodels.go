@@ -9,7 +9,6 @@ import (
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
 	base "github.com/eclipse-aascw/aas-client3.2-golang/testingclient/aas"
-	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/internal/snapshot"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/sequential/internal/effect"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
@@ -48,9 +47,7 @@ func PutSubmodelByID(
 ) error {
 	return effect.RunNone(server, "aas.PutSubmodelByID", storedSubmodel(ctx, server, submodelIdentifier), func(s client.Server) error {
 		return base.PutSubmodelByID(ctx, s, submodelIdentifier, submodel)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.Same(submodel, after.Value), "The server stores the submodel as sent")
-	})
+	}, effect.SubmodelReplaced(submodel))
 }
 
 // PatchSubmodelByID updates the submodel with the given identifier with the
@@ -68,10 +65,7 @@ func PatchSubmodelByID(
 ) error {
 	return effect.RunNone(server, "aas.PatchSubmodelByID", storedSubmodel(ctx, server, submodelIdentifier), func(s client.Server) error {
 		return base.PatchSubmodelByID(ctx, s, submodelIdentifier, submodel)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(before.Exists, "Part 2 updates an existing submodel with a patch, it does not create one")
-		c.Ensure(after.Exists, "The patched submodel still exists")
-	})
+	}, effect.SubmodelPatched)
 }
 
 // DeleteSubmodelByID deletes the submodel with the given identifier.
@@ -87,9 +81,7 @@ func DeleteSubmodelByID(
 ) error {
 	return effect.RunNone(server, "aas.DeleteSubmodelByID", storedSubmodel(ctx, server, submodelIdentifier), func(s client.Server) error {
 		return base.DeleteSubmodelByID(ctx, s, submodelIdentifier)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(!after.Exists, "The deleted submodel is gone")
-	})
+	}, effect.SubmodelDeleted)
 }
 
 // GetSubmodelByIDMetadata gets the metadata of the submodel with the given
@@ -121,9 +113,7 @@ func PatchSubmodeByIDMetadata(
 ) error {
 	return effect.RunNone(server, "aas.PatchSubmodeByIDMetadata", storedSubmodel(ctx, server, submodelIdentifier), func(s client.Server) error {
 		return base.PatchSubmodeByIDMetadata(ctx, s, submodelIdentifier, submodelMetadata)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.MetadataPatched(before.Value, after.Value, nil), "The patch of the metadata leaves the submodel elements as they were")
-	})
+	}, effect.SubmodelMetadataPatched)
 }
 
 // GetSubmodelByIDValueOnlyOptions are the optional parameters of
@@ -162,10 +152,7 @@ func PatchSubmodelByIDValueOnly(
 ) error {
 	return effect.RunNone(server, "aas.PatchSubmodelByIDValueOnly", storedSubmodel(ctx, server, submodelIdentifier), func(s client.Server) error {
 		return base.PatchSubmodelByIDValueOnly(ctx, s, submodelIdentifier, submodel)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.ValuesPatched(before.Value, after.Value, nil), "The patch of the values changes nothing but the values")
-		c.Ensure(snapshot.ValuesStored(submodel, after.Value, nil), "The normal view of the submodel gives back the values which were patched")
-	})
+	}, effect.SubmodelValuesPatched(submodel))
 }
 
 // GetSubmodelByIDReference gets a reference to the submodel with the given

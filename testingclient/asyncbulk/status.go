@@ -31,7 +31,7 @@ func BulkGetAsyncStatus(
 	handleID string,
 ) (*BulkStatus, error) {
 	c := check.Begin(ctx, server, "asyncbulk.BulkGetAsyncStatus")
-	c.Identifier("handleID", handleID)
+	c.PathSegment("handleID", handleID)
 	return check.Do(c, func(s client.Server) (*BulkStatus, error) {
 		return asyncbulk.BulkGetAsyncStatus(ctx, s, handleID)
 	}, func(x *check.Exchange, got *BulkStatus) {

@@ -25,15 +25,28 @@ import (
 // MaxErrorBodySize is the maximum number of bytes of the body of an error
 // response which a *client.HTTPError keeps.
 //
-// It limits the memory only for the downloads ([Download]), which check the
-// status before reading the body. [Do] reads the whole body of every other
-// response, also of an error, before it is checked.
+// [Do] and [Download] read at most this many bytes of the body of a response
+// whose status code is not 2xx, so that a huge error body can not exhaust
+// the memory.
 const MaxErrorBodySize = 1 << 20
 
 // EncodeID encodes the identifier in base64url without padding, as the
 // specification requires for the identifiers in the paths.
 func EncodeID(identifier string) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(identifier))
+}
+
+// IDSegment encodes the identifier as a path segment with [EncodeID].
+//
+// An empty identifier gives an error matching client.ErrInvalidArgument
+// before anything is sent, since its encoding is empty, and the empty segment
+// would address the collection, such as DELETE /submodels/ instead of one
+// submodel.
+func IDSegment(what string, identifier string) (string, error) {
+	if identifier == "" {
+		return "", InvalidArgument("expected a non-empty %s", what)
+	}
+	return EncodeID(identifier), nil
 }
 
 // EncodeSegment percent-encodes text as a single segment of a path or as
@@ -52,8 +65,9 @@ func EncodeSegment(text string) string {
 // before anything is sent, since it would address another resource: an empty
 // segment the collection, and "." and ".." are dot segments (RFC 3986),
 // which the servers resolve, so that, for example, deleting the element ".."
-// would delete the whole submodel. The other parameters of the paths are
-// encoded in base64url, which never gives "." or "..".
+// would delete the whole submodel. The identifiers in the paths are encoded
+// in base64url with [IDSegment], which never gives "." or "..", and refuses
+// the identifier "", whose encoding is empty.
 func PathSegment(what string, text string) (string, error) {
 	if text == "" || text == "." || text == ".." {
 		return "", InvalidArgument(
@@ -90,7 +104,8 @@ func httpClientOf(server client.Server) *http.Client {
 }
 
 // Do sends the request, and reads the whole body of the response, so that
-// the parse functions do no I/O.
+// the parse functions do no I/O; of a response whose status code is not 2xx,
+// it reads at most [MaxErrorBodySize] bytes.
 //
 // The errors of the *http.Client, such as a *url.Error, are returned
 // unchanged.
@@ -138,7 +153,11 @@ func do(httpClient *http.Client, request *http.Request) (*http.Response, error) 
 		_ = response.Body.Close()
 	}()
 
-	body, err := io.ReadAll(response.Body)
+	reader := io.Reader(response.Body)
+	if response.StatusCode < 200 || response.StatusCode > 299 {
+		reader = io.LimitReader(reader, MaxErrorBodySize)
+	}
+	body, err := io.ReadAll(reader)
 	if err != nil {
 		return nil, err
 	}

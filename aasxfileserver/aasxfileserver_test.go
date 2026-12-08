@@ -250,3 +250,24 @@ func TestNilContentIsRefused(t *testing.T) {
 		t.Fatalf("expected no request")
 	}
 }
+
+func TestEmptyHandleIsRefused(t *testing.T) {
+	server, transport := golden.NewServer()
+	_, err := aasxfileserver.GetAASXAsyncStatus(t.Context(), server, "")
+	if !errors.Is(err, client.ErrInvalidArgument) {
+		t.Fatalf("expected ErrInvalidArgument, but got %v", err)
+	}
+	if len(transport.Exchanges()) != 0 {
+		t.Fatalf("expected no request")
+	}
+
+	// NOTE: The handle is encoded in base64url, so "." is a handle like any
+	// other.
+	server, transport = golden.NewServer(golden.Respond(t, types.NewBaseOperationResult(types.ExecutionStateRunning), http.StatusOK))
+	if _, err := aasxfileserver.GetAASXAsyncStatus(t.Context(), server, "."); err != nil {
+		t.Fatal(err)
+	}
+	if url := transport.Exchanges()[0].Request.URL.String(); !strings.HasSuffix(url, "/packages-async/status/Lg") {
+		t.Fatalf("unexpected URL %s", url)
+	}
+}

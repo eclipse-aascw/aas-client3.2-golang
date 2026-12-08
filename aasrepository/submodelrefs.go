@@ -62,7 +62,11 @@ func buildGetAllSubmodelReferences(
 	if options == nil {
 		options = &GetAllSubmodelReferencesOptions{}
 	}
-	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, shellPath(aasIdentifier)+"/submodel-refs", query.Page(options.Limit, options.Cursor).Encode()), nil)
+	path, err := shellPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, path+"/submodel-refs", query.Page(options.Limit, options.Cursor).Encode()), nil)
 }
 
 func parseGetAllSubmodelReferences(response *http.Response) (types.IGetReferencesResult, error) {
@@ -105,7 +109,11 @@ func buildPostSubmodelReference(
 	if submodelReference == nil {
 		return nil, exchange.InvalidArgument("expected a submodel reference, but got nil")
 	}
-	return jsonbody.NewInstanceRequest(ctx, http.MethodPost, exchange.URL(baseURL, shellPath(aasIdentifier)+"/submodel-refs", ""), submodelReference)
+	path, err := shellPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewInstanceRequest(ctx, http.MethodPost, exchange.URL(baseURL, path+"/submodel-refs", ""), submodelReference)
 }
 
 func parsePostSubmodelReference(response *http.Response) (types.IReference, error) {
@@ -144,7 +152,15 @@ func buildDeleteSubmodelReference(
 	aasIdentifier string,
 	submodelIdentifier string,
 ) (*http.Request, error) {
-	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, shellPath(aasIdentifier)+"/submodel-refs/"+exchange.EncodeID(submodelIdentifier), ""), nil)
+	path, err := shellPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	segment, err := exchange.IDSegment("submodel identifier", submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, path+"/submodel-refs/"+segment, ""), nil)
 }
 
 func parseDeleteSubmodelReference(response *http.Response) error {

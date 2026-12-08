@@ -32,6 +32,10 @@ import "github.com/eclipse-aascw/aas-client3.2-golang/internal/exchange"
 
 // submodelDescriptorPath gives the path of the descriptor of the submodel
 // with the identifier.
-func submodelDescriptorPath(submodelIdentifier string) string {
-	return "/submodel-descriptors/" + exchange.EncodeID(submodelIdentifier)
+func submodelDescriptorPath(submodelIdentifier string) (string, error) {
+	segment, err := exchange.IDSegment("submodel identifier", submodelIdentifier)
+	if err != nil {
+		return "", err
+	}
+	return "/submodel-descriptors/" + segment, nil
 }

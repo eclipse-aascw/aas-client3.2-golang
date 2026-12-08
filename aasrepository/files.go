@@ -43,7 +43,11 @@ func buildGetFileByPath(
 	submodelIdentifier string,
 	idShortPath string,
 ) (*http.Request, error) {
-	return submodelops.BuildGetFileByPath(ctx, baseURL, submodelPath(aasIdentifier, submodelIdentifier), idShortPath)
+	path, err := submodelPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetFileByPath(ctx, baseURL, path, idShortPath)
 }
 
 // PutFileByPathOptions are the optional parameters of [PutFileByPath].
@@ -99,7 +103,11 @@ func buildPutFileByPath(
 	if options == nil {
 		options = &PutFileByPathOptions{}
 	}
-	return submodelops.BuildPutFileByPath(ctx, baseURL, submodelPath(aasIdentifier, submodelIdentifier), idShortPath, content, options.FileName, options.ContentType)
+	path, err := submodelPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildPutFileByPath(ctx, baseURL, path, idShortPath, content, options.FileName, options.ContentType)
 }
 
 func parsePutFileByPath(response *http.Response) error {
@@ -137,7 +145,11 @@ func buildDeleteFileByPath(
 	submodelIdentifier string,
 	idShortPath string,
 ) (*http.Request, error) {
-	return submodelops.BuildDeleteFileByPath(ctx, baseURL, submodelPath(aasIdentifier, submodelIdentifier), idShortPath)
+	path, err := submodelPath(aasIdentifier, submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildDeleteFileByPath(ctx, baseURL, path, idShortPath)
 }
 
 func parseDeleteFileByPath(response *http.Response) error {
