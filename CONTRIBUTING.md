@@ -40,8 +40,9 @@ go test ./...
 
 `gofmt` should print nothing, and `go generate` should leave no changes
 (`git diff`): it regenerates the list of the functions for the conformance
-check, the functions of the profiles and
-[docs/operations.md](docs/operations.md). Run it after you add or rename a
+check, the functions of the profiles,
+[docs/operations.md](docs/operations.md) and the packages of the concurrent
+testing client (`testingclient/concurrent`). Run it after you add or rename a
 function.
 
 The checks read the OpenAPI in `testdata/openapi` from JSON copies of the

@@ -28,7 +28,9 @@ been released yet. The [design document](docs/design.md) describes how the
 operations map to Go, and how the client is tested;
 [docs/operations.md](docs/operations.md) lists the function for each
 operation. The package `testingclient` mirrors the client and checks the
-responses of a server against the specification, for testing servers.
+responses of a server against the specification, for testing servers; its
+variants `testingclient/sequential` and `testingclient/concurrent` also
+check the effects of the calls on the state of the server.
 
 ## Appetizer
 

@@ -142,6 +142,20 @@ func TestEveryFunctionIsMirrored(t *testing.T) {
 // function of the client with the same signature, whose doc comment starts
 // with the one of the client, and with the exported types and constants.
 func TestEverySequentialFunctionIsMirrored(t *testing.T) {
+	checkVariantMirrors(t, "sequential")
+}
+
+// TestEveryConcurrentFunctionIsMirrored checks the same as
+// TestEverySequentialFunctionIsMirrored for testingclient/concurrent.
+func TestEveryConcurrentFunctionIsMirrored(t *testing.T) {
+	checkVariantMirrors(t, "concurrent")
+}
+
+// checkVariantMirrors checks that every API package of the client has
+// a mirror in testingclient/<variant> with every exported function of the
+// client with the same signature, whose doc comment starts with the one of
+// the client, and with the exported types and constants.
+func checkVariantMirrors(t *testing.T, variant string) {
 	root := repositoryRoot(t)
 	packages, err := conformance.DiscoverPackages(root)
 	if err != nil {
@@ -154,7 +168,7 @@ func TestEverySequentialFunctionIsMirrored(t *testing.T) {
 	for _, discovered := range packages {
 		t.Run(discovered.Dir, func(t *testing.T) {
 			original := parsePackage(t, filepath.Join(root, filepath.FromSlash(discovered.Dir)))
-			mirror := parsePackage(t, filepath.Join(root, "testingclient", "sequential", filepath.FromSlash(discovered.Dir)))
+			mirror := parsePackage(t, filepath.Join(root, "testingclient", variant, filepath.FromSlash(discovered.Dir)))
 
 			if got, want := slices.Sorted(maps.Keys(mirror.functions)),
 				slices.Sorted(maps.Keys(original.functions)); !slices.Equal(got, want) {
