@@ -28,12 +28,18 @@ func (c *Call) Identifier(name string, value string) {
 	c.Require(value != "", "the argument %s must not be empty", name)
 }
 
-// IDShortPath requires an ID-short path which the client accepts: neither
-// empty, nor "." or "..", which would address another resource once the URL
-// is resolved.
+// IDShortPath requires an ID-short path which the client accepts (see
+// [Call.PathSegment]).
 func (c *Call) IDShortPath(idShortPath string) {
-	c.Require(idShortPath != "" && idShortPath != "." && idShortPath != "..",
-		"the argument idShortPath must not be empty, \".\" or \"..\", but got %q", idShortPath)
+	c.PathSegment("idShortPath", idShortPath)
+}
+
+// PathSegment requires an argument which the client sends as a single path
+// segment, such as the handle of an invocation: neither empty, nor "." or
+// "..", which would address another resource once the URL is resolved.
+func (c *Call) PathSegment(name string, value string) {
+	_, err := exchange.PathSegment(name, value)
+	c.Require(err == nil, "the argument %s must not be empty, \".\" or \"..\", but got %q", name, value)
 }
 
 // Limit requires the limit, if set, to be at least 1.

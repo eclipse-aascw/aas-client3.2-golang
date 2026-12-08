@@ -18,10 +18,9 @@ import (
 )
 
 // TestEveryFunctionCallsTheTestingClient checks that every function calls
-// the testing client: called with the zero values, against a server which
-// fails internally, each one gives a violation of its operation, either of
-// a precondition or of the server error, unless the client refuses a nil
-// instance itself.
+// the testing client: called with minimal instances or the zero values,
+// against a server which fails internally, each one gives a violation of its
+// operation, either of a precondition or of the server error.
 func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 	for _, function := range []struct {
 		name string
@@ -37,9 +36,6 @@ func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 		server.HTTPClient = history.New(history.Regular).Client(server.HTTPClient)
 		var violation *testingclient.ViolationError
 		err := function.call(server)
-		if errors.Is(err, client.ErrInvalidArgument) {
-			continue
-		}
 		if !errors.As(err, &violation) || violation.Operation != "serialization."+function.name {
 			t.Errorf("%s: expected a violation of the operation, but got: %v", function.name, err)
 		}

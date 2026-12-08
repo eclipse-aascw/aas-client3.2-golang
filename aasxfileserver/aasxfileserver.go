@@ -49,8 +49,12 @@ import (
 const ContentType = "application/asset-administration-shell-package"
 
 // packagePath gives the path of the package with the ID.
-func packagePath(packageID string) string {
-	return "/packages/" + exchange.EncodeID(packageID)
+func packagePath(packageID string) (string, error) {
+	segment, err := exchange.IDSegment("package ID", packageID)
+	if err != nil {
+		return "", err
+	}
+	return "/packages/" + segment, nil
 }
 
 // newUploadRequest builds the request which uploads a package in the

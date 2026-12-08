@@ -39,9 +39,9 @@ func TestPropertyTypes(t *testing.T) {
 		{types.DataTypeDefXSDLong, "-0042", int64(-42)},
 		{types.DataTypeDefXSDUnsignedByte, "255", int64(255)},
 		{types.DataTypeDefXSDDecimal, "10", int64(10)},
-		{types.DataTypeDefXSDDecimal, "1.50", 1.5},
-		{types.DataTypeDefXSDDouble, "1e3", 1000.0},
-		{types.DataTypeDefXSDFloat, "1.5", 1.5},
+		{types.DataTypeDefXSDDecimal, "1.50", jsonbody.Float(1.5)},
+		{types.DataTypeDefXSDDouble, "1e3", jsonbody.Float(1000)},
+		{types.DataTypeDefXSDFloat, "1.5", jsonbody.Float(1.5)},
 		{types.DataTypeDefXSDBoolean, "true", true},
 		{types.DataTypeDefXSDBoolean, "1", true},
 		{types.DataTypeDefXSDBoolean, "0", false},
@@ -89,7 +89,7 @@ func TestInexactDecimal(t *testing.T) {
 
 	for value, expected := range map[string]float64{"0.1": 0.1, "-1.250": -1.25, "123456.789": 123456.789} {
 		got, err := valueonly.Serialize(property(new(value), types.DataTypeDefXSDDecimal, new("p")))
-		if err != nil || got != expected {
+		if err != nil || got != jsonbody.Float(expected) {
 			t.Fatalf("%q: expected %v, but got %#v and %v", value, expected, got, err)
 		}
 	}
@@ -228,5 +228,69 @@ func TestAllKinds(t *testing.T) {
 		`"readings": [10, null], "emptyList": []}`
 	if string(got) != expected {
 		t.Fatalf("expected:\n%s\ngot:\n%s", expected, got)
+	}
+}
+
+// TestDoublesAreWrittenAsPythonWritesFloats checks the bytes against
+// json.dumps(float(value)) of Python, which the Python client writes for an
+// xs:double and an xs:float.
+func TestDoublesAreWrittenAsPythonWritesFloats(t *testing.T) {
+	for _, aCase := range []struct{ value, expected string }{
+		// NOTE: Generated with json.dumps(float(value)) of Python 3.
+		{"0", "0.0"},
+		{"5", "5.0"},
+		{"-5", "-5.0"},
+		{"0.1", "0.1"},
+		{"-0.0", "-0.0"},
+		{"1.5", "1.5"},
+		{"1e3", "1000.0"},
+		{"100", "100.0"},
+		{"123456789", "123456789.0"},
+		{"1e15", "1000000000000000.0"},
+		{"9999999999999998", "9999999999999998.0"},
+		{"1e16", "1e+16"},
+		{"1.5e16", "1.5e+16"},
+		{"9007199254740991", "9007199254740991.0"},
+		{"9007199254740992", "9007199254740992.0"},
+		{"9007199254740993", "9007199254740992.0"},
+		{"18446744073709551615", "1.8446744073709552e+19"},
+		{"1e22", "1e+22"},
+		{"1e100", "1e+100"},
+		{"-1e100", "-1e+100"},
+		{"1.7976931348623157e308", "1.7976931348623157e+308"},
+		{"5e-324", "5e-324"},
+		{"2.2250738585072014e-308", "2.2250738585072014e-308"},
+		{"1e-4", "0.0001"},
+		{"1.5e-4", "0.00015"},
+		{"1e-5", "1e-05"},
+		{"1.5e-7", "1.5e-07"},
+		{"0.30000000000000004", "0.30000000000000004"},
+		{"123456.789", "123456.789"},
+		{"-123456.789e-10", "-1.23456789e-05"},
+		{"3.141592653589793", "3.141592653589793"},
+		{"1e21", "1e+21"},
+		{"12345678901234567890", "1.2345678901234567e+19"},
+	} {
+		written(t, aCase.value, types.DataTypeDefXSDDouble, aCase.expected)
+	}
+
+	written(t, "5", types.DataTypeDefXSDFloat, "5.0")
+
+	// NOTE: Python writes an xs:decimal without a fraction in its lexical
+	// form as an int, and the others as floats.
+	for value, expected := range map[string]string{"5": "5", "-0": "0", "5.0": "5.0", "0.5": "0.5"} {
+		written(t, value, types.DataTypeDefXSDDecimal, expected)
+	}
+}
+
+// written asserts the ValueOnly serialization of a property.
+func written(t *testing.T, value string, valueType types.DataTypeDefXSD, expected string) {
+	t.Helper()
+	serialized, err := valueonly.Serialize(property(new(value), valueType, new("p")))
+	if err != nil {
+		t.Fatalf("%v %q: %v", valueType, value, err)
+	}
+	if got, err := jsonbody.Marshal(serialized, false); err != nil || string(got) != expected {
+		t.Fatalf("%v %q: expected %s, but got %s and %v", valueType, value, expected, got, err)
 	}
 }

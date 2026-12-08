@@ -15,13 +15,13 @@ import (
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/golden"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/concurrent/history"
+	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
 
 // TestEveryFunctionCallsTheTestingClient checks that every function calls
-// the testing client: called with the zero values, against a server which
-// fails internally, each one gives a violation of its operation, either of
-// a precondition or of the server error, unless the client refuses a nil
-// instance itself.
+// the testing client: called with minimal instances or the zero values,
+// against a server which fails internally, each one gives a violation of its
+// operation, either of a precondition or of the server error.
 func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 	for _, function := range []struct {
 		name string
@@ -44,7 +44,7 @@ func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 			return err
 		}},
 		{"PostSubmodelDescriptor", func(server client.Server) error {
-			_, err := PostSubmodelDescriptor(t.Context(), server, nil)
+			_, err := PostSubmodelDescriptor(t.Context(), server, types.NewSubmodelDescriptor(nil, "urn:x"))
 			return err
 		}},
 		{"GetSubmodelDescriptorByID", func(server client.Server) error {
@@ -52,17 +52,17 @@ func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 			return err
 		}},
 		{"PutSubmodelDescriptorByID", func(server client.Server) error {
-			return PutSubmodelDescriptorByID(t.Context(), server, "", nil)
+			return PutSubmodelDescriptorByID(t.Context(), server, "", types.NewSubmodelDescriptor(nil, "urn:x"))
 		}},
 		{"DeleteSubmodelDescriptorByID", func(server client.Server) error {
 			return DeleteSubmodelDescriptorByID(t.Context(), server, "")
 		}},
 		{"QuerySubmodelDescriptors", func(server client.Server) error {
-			_, err := QuerySubmodelDescriptors(t.Context(), server, nil, nil)
+			_, err := QuerySubmodelDescriptors(t.Context(), server, types.NewQuery(types.NewLogicalExpressionFromBooleanLiteral(types.NewBooleanLiteral(true))), nil)
 			return err
 		}},
 		{"QuerySubmodelDescriptorIDs", func(server client.Server) error {
-			_, err := QuerySubmodelDescriptorIDs(t.Context(), server, nil, nil)
+			_, err := QuerySubmodelDescriptorIDs(t.Context(), server, types.NewQuery(types.NewLogicalExpressionFromBooleanLiteral(types.NewBooleanLiteral(true))), nil)
 			return err
 		}},
 	} {
@@ -71,9 +71,6 @@ func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 		server.HTTPClient = history.New(history.Regular).Client(server.HTTPClient)
 		var violation *testingclient.ViolationError
 		err := function.call(server)
-		if errors.Is(err, client.ErrInvalidArgument) {
-			continue
-		}
 		if !errors.As(err, &violation) || violation.Operation != "submodelregistry."+function.name {
 			t.Errorf("%s: expected a violation of the operation, but got: %v", function.name, err)
 		}

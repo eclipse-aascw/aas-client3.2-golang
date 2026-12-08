@@ -501,11 +501,17 @@ func derived(instance types.IClass, idShortPath *string) (map[View]string, error
 	if (modelType == types.ModelTypeSubmodel || types.IsSubmodelElement(instance)) &&
 		modelType != types.ModelTypeOperation && modelType != types.ModelTypeCapability {
 		value, err := valueonly.Serialize(instance)
-		if err != nil {
+		switch {
+		case errors.Is(err, client.ErrInvalidArgument):
+			// shortcut: a value which JSON can not carry exactly, such as an
+			// xs:double INF, leaves the Value view of the instance and of its
+			// parents unchecked; the other views are still compared.
+		case err != nil:
 			return nil, err
-		}
-		if result[Value], err = floats(value); err != nil {
-			return nil, err
+		default:
+			if result[Value], err = floats(value); err != nil {
+				return nil, err
+			}
 		}
 	}
 

@@ -18,8 +18,10 @@
 //   - A collection without children is {}, and a list without items is [].
 //   - The value of a property and the bounds of a range follow their value
 //     type: xs:boolean gives a boolean (also from "1" and "0"), the numeric
-//     types give numbers, and everything else gives strings. The integral
-//     numbers are written without a fraction.
+//     types give numbers, and everything else gives strings. The integers
+//     and the xs:decimals without a fraction in their lexical form are
+//     written without one; the other numbers keep a fraction also if they
+//     are integral (5.0), as the Python client writes its floats.
 //   - A multi-language property is an array of objects with a single member,
 //     [{"en": "..."}, ...].
 //   - A reference element, the first and the second of a relationship and
@@ -29,6 +31,13 @@
 //     of an entity are JSON objects keyed by the ID-shorts.
 //   - The specific asset IDs of an entity are in their normal serialization.
 //   - Operations and capabilities are not serialized.
+//
+// The specific asset IDs keep the normal form, with name, value and the
+// optional attributes, as the prose of Part 1 says. The OpenAPI of Part 2 and
+// the JSON schema of Part 1 give an object with a single member instead,
+// {"name": "value"}, which drops the other attributes. Eclipse BaSyx Go
+// components v1.1.5 produce and accept only the normal form, so the client
+// keeps it.
 package valueonly
 
 import (
@@ -201,7 +210,9 @@ func primitive(value string, valueType types.DataTypeDefXSD) (any, error) {
 				value,
 			)
 		}
-		return number, nil
+		// NOTE: Python holds the number as a float, and writes it with
+		// a fraction also if it is integral, such as 5.0.
+		return jsonbody.Float(number), nil
 
 	default:
 		return value, nil
@@ -222,11 +233,7 @@ func checkLexical(value string, valueType types.DataTypeDefXSD) error {
 // sameDecimal tells whether number, as written to JSON, has the value of the
 // decimal text.
 func sameDecimal(text string, number float64) bool {
-	written, err := jsonbody.FormatFloat(number)
-	if err != nil {
-		return false
-	}
-
+	written := jsonbody.ReprFloat(number)
 	expected, ok := new(big.Rat).SetString(text)
 	if !ok {
 		return false

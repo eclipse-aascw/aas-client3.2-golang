@@ -153,7 +153,11 @@ func GetAssetAdministrationShellDescriptorByID(
 func buildGetAssetAdministrationShellDescriptorByID(
 	ctx context.Context, baseURL string, aasIdentifier string,
 ) (*http.Request, error) {
-	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, shellDescriptorPath(aasIdentifier), ""), nil)
+	path, err := shellDescriptorPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, path, ""), nil)
 }
 
 func parseGetAssetAdministrationShellDescriptorByID(response *http.Response) (types.IAssetAdministrationShellDescriptor, error) {
@@ -195,8 +199,12 @@ func buildPutAssetAdministrationShellDescriptorByID(
 	if assetAdministrationShellDescriptor == nil {
 		return nil, exchange.InvalidArgument("expected a descriptor of an Asset Administration Shell, but got nil")
 	}
+	path, err := shellDescriptorPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewDescriptorRequest(
-		ctx, http.MethodPut, exchange.URL(baseURL, shellDescriptorPath(aasIdentifier), ""), assetAdministrationShellDescriptor,
+		ctx, http.MethodPut, exchange.URL(baseURL, path, ""), assetAdministrationShellDescriptor,
 	)
 }
 
@@ -229,7 +237,11 @@ func DeleteAssetAdministrationShellDescriptorByID(
 func buildDeleteAssetAdministrationShellDescriptorByID(
 	ctx context.Context, baseURL string, aasIdentifier string,
 ) (*http.Request, error) {
-	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, shellDescriptorPath(aasIdentifier), ""), nil)
+	path, err := shellDescriptorPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, path, ""), nil)
 }
 
 func parseDeleteAssetAdministrationShellDescriptorByID(response *http.Response) error {

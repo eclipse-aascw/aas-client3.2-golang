@@ -18,6 +18,7 @@ import (
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient"
+	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/concurrent/history"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/concurrent/internal/record"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
@@ -25,20 +26,20 @@ import (
 // Writing records the write of the whole resource, if the server has
 // a history, and gives the function to call with the error of the write once
 // the response arrived; instance is nil for a deletion.
-func Writing(server client.Server, key record.Key, instance types.IClass) func(err error) {
+func Writing(server client.Server, key history.Key, instance types.IClass) func(err error) {
 	h := record.Of(server)
 	if h == nil {
 		return func(error) {}
 	}
-	w := h.Write(key, instance, time.Now())
+	w := h.Write(record.Key(key), instance, time.Now())
 	return func(err error) { w.Finish(err, time.Now()) }
 }
 
 // Untrack stops checking the reads of the resource, which a write changes in
 // part.
-func Untrack(server client.Server, key record.Key) {
+func Untrack(server client.Server, key history.Key) {
 	if h := record.Of(server); h != nil {
-		h.Untrack(key)
+		h.Untrack(record.Key(key))
 	}
 }
 
@@ -60,7 +61,7 @@ func Representation(level *types.Level, extent *types.Extent) func(canonical any
 // "submodelrepository.GetSubmodelByID". A rejection with 404 is a read of
 // the absent resource; the other errors are returned unchecked.
 func Reading[T types.IClass](
-	server client.Server, operation string, key record.Key, fetch func() (T, error), represent func(canonical any) string,
+	server client.Server, operation string, key history.Key, fetch func() (T, error), represent func(canonical any) string,
 ) (T, error) {
 	h := record.Of(server)
 	if h == nil || represent == nil {
@@ -81,7 +82,7 @@ func Reading[T types.IClass](
 	}
 
 	var messages []string
-	for _, violation := range h.CheckRead(key, started, finished, observed, represent) {
+	for _, violation := range h.CheckRead(record.Key(key), started, finished, observed, represent) {
 		if violation.Consistency <= h.Expected() {
 			messages = append(messages, fmt.Sprintf(
 				"the read of %v violates the %v guarantee: %s", violation.Key, violation.Consistency, violation.Message,

@@ -142,7 +142,11 @@ func GetSubmodelDescriptorByID(
 func buildGetSubmodelDescriptorByID(
 	ctx context.Context, baseURL string, submodelIdentifier string,
 ) (*http.Request, error) {
-	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, submodelDescriptorPath(submodelIdentifier), ""), nil)
+	path, err := submodelDescriptorPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, path, ""), nil)
 }
 
 func parseGetSubmodelDescriptorByID(response *http.Response) (types.ISubmodelDescriptor, error) {
@@ -184,8 +188,12 @@ func buildPutSubmodelDescriptorByID(
 	if submodelDescriptor == nil {
 		return nil, exchange.InvalidArgument("expected a submodel descriptor, but got nil")
 	}
+	path, err := submodelDescriptorPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewDescriptorRequest(
-		ctx, http.MethodPut, exchange.URL(baseURL, submodelDescriptorPath(submodelIdentifier), ""), submodelDescriptor,
+		ctx, http.MethodPut, exchange.URL(baseURL, path, ""), submodelDescriptor,
 	)
 }
 
@@ -218,7 +226,11 @@ func DeleteSubmodelDescriptorByID(
 func buildDeleteSubmodelDescriptorByID(
 	ctx context.Context, baseURL string, submodelIdentifier string,
 ) (*http.Request, error) {
-	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, submodelDescriptorPath(submodelIdentifier), ""), nil)
+	path, err := submodelDescriptorPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, path, ""), nil)
 }
 
 func parseDeleteSubmodelDescriptorByID(response *http.Response) error {

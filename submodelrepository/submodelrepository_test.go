@@ -1104,3 +1104,16 @@ func TestConflictOnPostSubmodelElement(t *testing.T) {
 		t.Fatalf("expected ErrConflict, but got %v", err)
 	}
 }
+
+func TestEmptyIdentifierIsRefused(t *testing.T) {
+	// NOTE: The encoding of "" is "", so DELETE /submodels/ would address the
+	// whole collection.
+	server, transport := golden.NewServer()
+	err := submodelrepository.DeleteSubmodelByID(t.Context(), server, "")
+	if !errors.Is(err, client.ErrInvalidArgument) {
+		t.Fatalf("expected ErrInvalidArgument, but got %v", err)
+	}
+	if len(transport.Exchanges()) != 0 {
+		t.Fatalf("expected no request")
+	}
+}

@@ -138,9 +138,13 @@ func DeleteSubmodelReference(
 func buildDeleteSubmodelReference(
 	ctx context.Context, baseURL string, submodelIdentifier string,
 ) (*http.Request, error) {
+	segment, err := exchange.IDSegment("submodel identifier", submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewRequest(
 		ctx, http.MethodDelete,
-		exchange.URL(baseURL, shellPath+"/submodel-refs/"+exchange.EncodeID(submodelIdentifier), ""),
+		exchange.URL(baseURL, shellPath+"/submodel-refs/"+segment, ""),
 		nil,
 	)
 }

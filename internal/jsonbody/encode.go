@@ -30,15 +30,16 @@ type Object []Member
 //   - the members of a map of aas-core3.2 are ordered as aas-core3.2 writes
 //     them, the members of an [Object] keep their order, and the other maps
 //     are ordered by their keys,
-//   - the integral numbers in the range of the safe integers are written
-//     without a fraction (5, not 5.0), the others as the shortest
-//     representation which Python gives, and
+//   - a float64 which is integral and in the range of the safe integers is
+//     written without a fraction (5, not 5.0), as Python writes an int, and
+//     the other float64 values and every [Float] as Python writes a float
+//     (see [FormatFloat] and [ReprFloat]), and
 //   - if ensureASCII is set, all the characters beyond ASCII are escaped,
 //     as json.dumps does by default.
 //
-// The value is a nil, a bool, a float64, an int64, an int, a string, an
-// []any, a map[string]any or an [Object], as jsonization of aas-core3.2
-// gives them. The numbers which JSON can not represent are refused.
+// The value is a nil, a bool, a float64, a [Float], an int64, an int, a
+// string, an []any, a map[string]any or an [Object], as jsonization of
+// aas-core3.2 gives them. The numbers which JSON can not represent are refused.
 func Marshal(value any, ensureASCII bool) ([]byte, error) {
 	var buffer bytes.Buffer
 	if err := write(&buffer, value, ensureASCII); err != nil {
@@ -70,6 +71,12 @@ func write(buffer *bytes.Buffer, value any, ensureASCII bool) error {
 			return err
 		}
 		buffer.WriteString(text)
+
+	case Float:
+		if math.IsNaN(float64(casted)) || math.IsInf(float64(casted), 0) {
+			return fmt.Errorf("the number %v can not be represented in JSON", casted)
+		}
+		buffer.WriteString(ReprFloat(float64(casted)))
 
 	case []any:
 		buffer.WriteByte('[')
@@ -112,12 +119,22 @@ func write(buffer *bytes.Buffer, value any, ensureASCII bool) error {
 	return nil
 }
 
+// Float is a number which Python holds as a float, so that [Marshal] writes
+// it as repr of Python does, with a fraction also if it is integral (5.0,
+// 1e+16): the ValueOnly serialization of an xs:double, an xs:float and an
+// xs:decimal with a fraction, which the Python client writes this way.
+type Float float64
+
 // FormatFloat writes value as a JSON number: an integral number in the range
 // of the safe integers without a fraction, and the others as repr of Python
 // does.
 //
-// An integral number beyond 2^53 - 1, such as 9007199254740992.0, keeps its
-// fraction, since Part 1 and [Unmarshal] refuse such integers.
+// The float64 values are the numbers which [Unmarshal] and jsonization of
+// aas-core3.2 give for every JSON number, also for an integer, which Python
+// holds as an int; hence the integral ones are written without a fraction.
+// A number which Python holds as a float is a [Float]. An integral number
+// beyond 2^53 - 1, such as 9007199254740992.0, keeps its fraction, since
+// Part 1 and [Unmarshal] refuse such integers.
 func FormatFloat(value float64) (string, error) {
 	if math.IsNaN(value) || math.IsInf(value, 0) {
 		return "", fmt.Errorf("the number %v can not be represented in JSON", value)

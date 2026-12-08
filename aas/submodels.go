@@ -54,7 +54,11 @@ func buildGetSubmodelByID(
 	if options == nil {
 		options = &GetSubmodelByIDOptions{}
 	}
-	return submodelops.BuildGetSubmodelByID(ctx, baseURL, submodelPath(submodelIdentifier), submodelops.Params{Level: options.Level, Extent: options.Extent})
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetSubmodelByID(ctx, baseURL, path, submodelops.Params{Level: options.Level, Extent: options.Extent})
 }
 
 func parseGetSubmodelByID(response *http.Response) (types.ISubmodel, error) {
@@ -92,7 +96,11 @@ func buildPutSubmodelByID(
 	submodelIdentifier string,
 	submodel types.ISubmodel,
 ) (*http.Request, error) {
-	return submodelops.BuildPutSubmodelByID(ctx, baseURL, submodelPath(submodelIdentifier), submodel)
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildPutSubmodelByID(ctx, baseURL, path, submodel)
 }
 
 func parsePutSubmodelByID(response *http.Response) error {
@@ -128,7 +136,11 @@ func buildPatchSubmodelByID(
 	submodelIdentifier string,
 	submodel types.ISubmodel,
 ) (*http.Request, error) {
-	return submodelops.BuildPatchSubmodelByID(ctx, baseURL, submodelPath(submodelIdentifier), submodel, submodelops.Params{})
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildPatchSubmodelByID(ctx, baseURL, path, submodel, submodelops.Params{})
 }
 
 func parsePatchSubmodelByID(response *http.Response) error {
@@ -161,7 +173,11 @@ func buildDeleteSubmodelByID(
 	baseURL string,
 	submodelIdentifier string,
 ) (*http.Request, error) {
-	return submodelops.BuildDeleteSubmodelByID(ctx, baseURL, submodelPath(submodelIdentifier))
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildDeleteSubmodelByID(ctx, baseURL, path)
 }
 
 func parseDeleteSubmodelByID(response *http.Response) error {
@@ -195,7 +211,11 @@ func buildGetSubmodelByIDMetadata(
 	baseURL string,
 	submodelIdentifier string,
 ) (*http.Request, error) {
-	return submodelops.BuildGetSubmodelByIDMetadata(ctx, baseURL, submodelPath(submodelIdentifier))
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetSubmodelByIDMetadata(ctx, baseURL, path)
 }
 
 func parseGetSubmodelByIDMetadata(response *http.Response) (types.ISubmodelMetadata, error) {
@@ -233,7 +253,11 @@ func buildPatchSubmodeByIDMetadata(
 	submodelIdentifier string,
 	submodelMetadata types.ISubmodelMetadata,
 ) (*http.Request, error) {
-	return submodelops.BuildPatchSubmodelByIDMetadata(ctx, baseURL, submodelPath(submodelIdentifier), submodelMetadata)
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildPatchSubmodelByIDMetadata(ctx, baseURL, path, submodelMetadata)
 }
 
 func parsePatchSubmodeByIDMetadata(response *http.Response) error {
@@ -283,7 +307,11 @@ func buildGetSubmodelByIDValueOnly(
 	if options == nil {
 		options = &GetSubmodelByIDValueOnlyOptions{}
 	}
-	return submodelops.BuildGetSubmodelByIDValueOnly(ctx, baseURL, submodelPath(submodelIdentifier), submodelops.Params{Level: options.Level, Extent: options.Extent})
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetSubmodelByIDValueOnly(ctx, baseURL, path, submodelops.Params{Level: options.Level, Extent: options.Extent})
 }
 
 func parseGetSubmodelByIDValueOnly(response *http.Response) (types.JsonObject, error) {
@@ -322,7 +350,11 @@ func buildPatchSubmodelByIDValueOnly(
 	submodelIdentifier string,
 	submodel types.ISubmodel,
 ) (*http.Request, error) {
-	return submodelops.BuildPatchSubmodelByIDValueOnly(ctx, baseURL, submodelPath(submodelIdentifier), submodel, submodelops.Params{})
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildPatchSubmodelByIDValueOnly(ctx, baseURL, path, submodel, submodelops.Params{})
 }
 
 func parsePatchSubmodelByIDValueOnly(response *http.Response) error {
@@ -356,7 +388,11 @@ func buildGetSubmodelByIDReference(
 	baseURL string,
 	submodelIdentifier string,
 ) (*http.Request, error) {
-	return submodelops.BuildGetSubmodelByIDReference(ctx, baseURL, submodelPath(submodelIdentifier))
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetSubmodelByIDReference(ctx, baseURL, path)
 }
 
 func parseGetSubmodelByIDReference(response *http.Response) (types.IReference, error) {
@@ -402,7 +438,11 @@ func buildGetSubmodelByIDPath(
 	if options == nil {
 		options = &GetSubmodelByIDPathOptions{}
 	}
-	return submodelops.BuildGetSubmodelByIDPath(ctx, baseURL, submodelPath(submodelIdentifier), submodelops.Params{Level: options.Level})
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetSubmodelByIDPath(ctx, baseURL, path, submodelops.Params{Level: options.Level})
 }
 
 func parseGetSubmodelByIDPath(response *http.Response) ([]string, error) {

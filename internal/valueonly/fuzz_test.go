@@ -114,7 +114,8 @@ func FuzzPropertyValue(f *testing.F) {
 			if !verification.ValueConsistentWithXSDType(value, valueType) {
 				t.Fatalf("%q is no %s, but was written as %s", value, typeName, written)
 			}
-			number, ok := got.(float64)
+			float, ok := got.(jsonbody.Float)
+			number := float64(float)
 			parsed, err := strconv.ParseFloat(string(written), 64)
 			if !ok || err != nil || parsed != number || math.IsInf(number, 0) {
 				t.Fatalf("%q: %#v was written as %s", value, got, written)

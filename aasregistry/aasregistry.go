@@ -38,20 +38,36 @@ import (
 
 // shellDescriptorPath gives the path of the descriptor of the shell with the
 // identifier.
-func shellDescriptorPath(aasIdentifier string) string {
-	return "/shell-descriptors/" + exchange.EncodeID(aasIdentifier)
+func shellDescriptorPath(aasIdentifier string) (string, error) {
+	segment, err := exchange.IDSegment("AAS identifier", aasIdentifier)
+	if err != nil {
+		return "", err
+	}
+	return "/shell-descriptors/" + segment, nil
 }
 
 // submodelDescriptorsPath gives the path of the submodel descriptors in the
 // descriptor of the shell with the identifier.
-func submodelDescriptorsPath(aasIdentifier string) string {
-	return shellDescriptorPath(aasIdentifier) + "/submodel-descriptors"
+func submodelDescriptorsPath(aasIdentifier string) (string, error) {
+	path, err := shellDescriptorPath(aasIdentifier)
+	if err != nil {
+		return "", err
+	}
+	return path + "/submodel-descriptors", nil
 }
 
 // submodelDescriptorPath gives the path of the submodel descriptor through
 // the descriptor of the shell.
-func submodelDescriptorPath(aasIdentifier string, submodelIdentifier string) string {
-	return submodelDescriptorsPath(aasIdentifier) + "/" + exchange.EncodeID(submodelIdentifier)
+func submodelDescriptorPath(aasIdentifier string, submodelIdentifier string) (string, error) {
+	path, err := submodelDescriptorsPath(aasIdentifier)
+	if err != nil {
+		return "", err
+	}
+	segment, err := exchange.IDSegment("submodel identifier", submodelIdentifier)
+	if err != nil {
+		return "", err
+	}
+	return path + "/" + segment, nil
 }
 
 // shellDescriptorsQuery builds the query to filter and page the descriptors

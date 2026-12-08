@@ -34,8 +34,12 @@ import (
 )
 
 // submodelPath gives the path of the submodel with the identifier.
-func submodelPath(submodelIdentifier string) string {
-	return "/submodels/" + exchange.EncodeID(submodelIdentifier)
+func submodelPath(submodelIdentifier string) (string, error) {
+	segment, err := exchange.IDSegment("submodel identifier", submodelIdentifier)
+	if err != nil {
+		return "", err
+	}
+	return "/submodels/" + segment, nil
 }
 
 // submodelsQuery builds the query to filter and page the submodels.

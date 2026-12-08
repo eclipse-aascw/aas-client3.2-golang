@@ -160,11 +160,14 @@ and an argument which the client refuses before sending anything matches
 ## Log In
 
 The client does not log in by itself. The login lives in the `*http.Client`
-of the `client.Server`, for example, the client of
-`golang.org/x/oauth2/clientcredentials` for OIDC and OAuth 2. Scope the
-credentials to the origin of the server, so that a redirect to another host
-does not receive them; [Authentication](design.md#authentication) in the
-design shows how.
+of the `client.Server`: its transport is an `http.RoundTripper` which wraps
+another one and adds the token only to the requests for the origin of the
+server, so that a redirect to another host does not receive it, such as the
+`BearerTransport` in [Authentication](design.md#authentication) in the design.
+For OIDC and OAuth 2 with client credentials, plug the token source of
+`golang.org/x/oauth2/clientcredentials.Config` into it. Do not use
+`clientcredentials.Config.Client` on its own: it sends the token along a
+redirect to another host.
 
 ## Test a Server
 

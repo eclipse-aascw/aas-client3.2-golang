@@ -249,3 +249,46 @@ func TestConcurrentCallsOfAnAtomicServer(t *testing.T) {
 		t.Fatalf("expected no violations, but got %v", got)
 	}
 }
+
+func TestWriteThroughTheShellStopsCheckingTheSubmodel(t *testing.T) {
+	// NOTE: An AAS environment serves the submodel at the same base URL
+	// through the shell and in the Submodel Repository API.
+	var mu sync.Mutex
+	var stored []byte
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.Method {
+		case http.MethodPut:
+			created := stored == nil
+			stored, _ = io.ReadAll(r.Body)
+			if created {
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Location", r.URL.String())
+				w.WriteHeader(http.StatusCreated)
+				_, _ = w.Write(stored)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		case http.MethodGet:
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(stored)
+		}
+	}))
+	defer fake.Close()
+
+	h := history.New(history.Regular)
+	s := client.Server{HTTPClient: h.Client(fake.Client()), BaseURL: fake.URL}
+	if err := submodelrepository.PutSubmodelByID(t.Context(), s, key.ID, version(1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := aasrepository.PutSubmodelByID(t.Context(), s, "urn:example:aas:1", key.ID, version(2)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := submodelrepository.GetSubmodelByID(t.Context(), s, key.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.Violations(); len(got) != 0 {
+		t.Fatalf("expected no violations, but got %v", got)
+	}
+}

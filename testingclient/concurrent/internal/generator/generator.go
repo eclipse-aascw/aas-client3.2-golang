@@ -82,10 +82,11 @@ type resource struct {
 	untrack map[string]string
 	bulk    map[string]bulk
 
-	// unaffected are the prefixes of the paths of the writes which change
-	// another resource than the tracked one, such as a submodel through the
-	// shell.
-	unaffected []string
+	// submodelThroughShell are the prefixes of the paths of the writes which
+	// change a submodel through the shell. The package submodelrepository
+	// tracks the submodel, and serves it at the same base URL in an AAS
+	// environment, so these writes stop checking the reads of the submodel.
+	submodelThroughShell []string
 }
 
 // representation is the representation of a read without options.
@@ -128,7 +129,7 @@ var tracked = map[string]resource{
 			"PutSubmodelByID":         "aasIdentifier",
 			"DeleteSubmodelByID":      "aasIdentifier",
 		},
-		unaffected: []string{"/shells/{aasIdentifier}/submodels/{submodelIdentifier}"},
+		submodelThroughShell: []string{"/shells/{aasIdentifier}/submodels/{submodelIdentifier}"},
 	},
 	"conceptdescriptionrepository": {
 		kind: "concept description",
@@ -515,12 +516,24 @@ func (g *generator) body(
 				"since the bulk operation changes them asynchronously.", c.kind)
 	}
 
+	untrackSubmodel := ""
+	if write && slices.ContainsFunc(c.submodelThroughShell, func(prefix string) bool {
+		return strings.HasPrefix(operationPath, prefix)
+	}) {
+		g.imports["history"] = historyPath
+		untrackSubmodel = "tracking.Untrack(server, " +
+			"history.Key{Kind: \"submodel\", BaseURL: server.BaseURL, ID: submodelIdentifier})"
+	}
+
 	identifier, ok := c.untrack[name]
 	switch {
 	case ok:
 		g.used[name] = true
-	case !write || strings.HasPrefix(operationPath, queryPrefix) ||
-		slices.ContainsFunc(c.unaffected, func(prefix string) bool { return strings.HasPrefix(operationPath, prefix) }):
+	case untrackSubmodel != "":
+		return afterwards(untrackSubmodel),
+			"The concurrent testing client stops checking the reads of the submodel, " +
+				"which the operation changes through the shell."
+	case !write || strings.HasPrefix(operationPath, queryPrefix):
 		return forward, ""
 	case c.untrackAllOthers != "":
 		identifier = c.untrackAllOthers
@@ -528,9 +541,14 @@ func (g *generator) body(
 		g.unclassified = append(g.unclassified, name)
 		return forward, ""
 	}
-	return afterwards(fmt.Sprintf("tracking.Untrack(server, %s)", key(identifier))),
-		fmt.Sprintf("The concurrent testing client stops checking the reads of the %s, "+
-			"since the operation changes it only in part.", c.kind)
+	untrack := fmt.Sprintf("tracking.Untrack(server, %s)", key(identifier))
+	note := fmt.Sprintf("The concurrent testing client stops checking the reads of the %s, "+
+		"since the operation changes it only in part", c.kind)
+	if untrackSubmodel != "" {
+		untrack = untrackSubmodel + "\n" + untrack
+		note += ", and of the submodel, which it changes through the shell"
+	}
+	return afterwards(untrack), note + "."
 }
 
 // testCall gives the entry of the function in the table of the test: its
@@ -560,8 +578,30 @@ func (g *generator) testCall(s *source, decl *ast.FuncDecl, onlyError bool) stri
 	return fmt.Sprintf("{%q, func(server client.Server) error {\n_, err := %s\nreturn err\n}},", decl.Name.Name, call)
 }
 
-// zero gives the zero value of the type of a parameter.
+// instances are the arguments of the test for the parameters which the
+// client refuses if nil: minimal instances which serialize. The other
+// interfaces are nil, which the testing client refuses as a precondition.
+var instances = map[string]string{
+	"types.ISubmodel":         `types.NewSubmodel("urn:x")`,
+	"types.ISubmodelMetadata": `types.NewSubmodelMetadata("urn:x")`,
+	"types.ISubmodelElement":  `types.NewProperty(0)`,
+	"types.IAssetAdministrationShell": `types.NewAssetAdministrationShell(` +
+		`"urn:x", types.NewAssetInformation(types.AssetKindInstance))`,
+	"types.IAssetInformation":                   `types.NewAssetInformation(0)`,
+	"types.IConceptDescription":                 `types.NewConceptDescription("urn:x")`,
+	"types.IAssetAdministrationShellDescriptor": `types.NewAssetAdministrationShellDescriptor("urn:x")`,
+	"types.ISubmodelDescriptor":                 `types.NewSubmodelDescriptor(nil, "urn:x")`,
+	"types.IReference":                          `types.NewReference(0, nil)`,
+	"types.IQuery":                              `types.NewQuery(types.NewLogicalExpressionFromBooleanLiteral(types.NewBooleanLiteral(true)))`,
+	"io.ReadSeeker":                             `strings.NewReader("")`,
+}
+
+// zero gives the argument of the test for a parameter: an instance of
+// [instances], or the zero value of its type.
 func zero(expr ast.Expr, typeText string) string {
+	if instance, ok := instances[typeText]; ok {
+		return instance
+	}
 	switch expr := expr.(type) {
 	case *ast.StarExpr, *ast.MapType, *ast.FuncType, *ast.InterfaceType:
 		return "nil"
@@ -585,10 +625,9 @@ func zero(expr ast.Expr, typeText string) string {
 // renderTest gives the formatted test of the package.
 func (g *generator) renderTest() ([]byte, error) {
 	code := fmt.Sprintf(`// TestEveryFunctionCallsTheTestingClient checks that every function calls
-// the testing client: called with the zero values, against a server which
-// fails internally, each one gives a violation of its operation, either of
-// a precondition or of the server error, unless the client refuses a nil
-// instance itself.
+// the testing client: called with minimal instances or the zero values,
+// against a server which fails internally, each one gives a violation of its
+// operation, either of a precondition or of the server error.
 func TestEveryFunctionCallsTheTestingClient(t *testing.T) {
 for _, function := range []struct {
 name string
@@ -601,9 +640,6 @@ server, _ := golden.NewServer(internalError, internalError)
 server.HTTPClient = history.New(history.Regular).Client(server.HTTPClient)
 var violation *testingclient.ViolationError
 err := function.call(server)
-if errors.Is(err, client.ErrInvalidArgument) {
-continue
-}
 if !errors.As(err, &violation) || violation.Operation != %q+function.name {
 t.Errorf("%%s: expected a violation of the operation, but got: %%v", function.name, err)
 }
@@ -624,6 +660,9 @@ t.Errorf("%%s: expected a violation of the operation, but got: %%v", function.na
 		if regexp.MustCompile(`\b` + name + `\.`).MatchString(code) {
 			imports[name] = importPath
 		}
+	}
+	if strings.Contains(code, "strings.NewReader") {
+		imports["strings"] = "strings"
 	}
 
 	var out bytes.Buffer

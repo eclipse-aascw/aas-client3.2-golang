@@ -107,3 +107,29 @@ func TestPutSubmodelByIDThroughTheShellStopsTrackingTheShell(t *testing.T) {
 		t.Fatal("expected PutSubmodelByID to stop tracking the shell")
 	}
 }
+
+func TestWritesThroughTheShellStopTrackingTheSubmodel(t *testing.T) {
+	code, _, err := generatePackage(root(t), "aasrepository")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(code)
+	const untrack = `tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})`
+	for _, name := range []string{"PutSubmodelByID", "DeleteSubmodelElementByPath", "PutFileByPath"} {
+		start := strings.Index(text, "func "+name+"(")
+		if start < 0 {
+			t.Fatalf("expected a function %s", name)
+		}
+		end := strings.Index(text[start:], "\n}\n")
+		if !strings.Contains(text[start:start+end], untrack) {
+			t.Fatalf("expected %s to stop tracking the submodel", name)
+		}
+	}
+
+	// NOTE: The reads through the shell change nothing.
+	start := strings.Index(text, "func GetSubmodelByID(")
+	end := strings.Index(text[start:], "\n}\n")
+	if strings.Contains(text[start:start+end], "tracking.Untrack") {
+		t.Fatal("expected GetSubmodelByID to keep the tracking")
+	}
+}

@@ -159,7 +159,7 @@ func GetOperationAsyncStatus(
 	c := check.Begin(ctx, server, "submodelrepository.GetOperationAsyncStatus")
 	c.Identifier("submodelIdentifier", submodelIdentifier)
 	c.IDShortPath(idShortPath)
-	c.Identifier("handleID", handleID)
+	c.PathSegment("handleID", handleID)
 	return check.Do(c, func(s client.Server) (types.IBaseOperationResult, error) {
 		return submodelrepository.GetOperationAsyncStatus(ctx, s, submodelIdentifier, idShortPath, handleID)
 	}, func(x *check.Exchange, got types.IBaseOperationResult) {
@@ -181,7 +181,7 @@ func GetOperationAsyncResult(
 	c := check.Begin(ctx, server, "submodelrepository.GetOperationAsyncResult")
 	c.Identifier("submodelIdentifier", submodelIdentifier)
 	c.IDShortPath(idShortPath)
-	c.Identifier("handleID", handleID)
+	c.PathSegment("handleID", handleID)
 	return check.Do(c, func(s client.Server) (types.IOperationResult, error) {
 		return submodelrepository.GetOperationAsyncResult(ctx, s, submodelIdentifier, idShortPath, handleID)
 	}, func(x *check.Exchange, got types.IOperationResult) {
@@ -204,7 +204,7 @@ func GetOperationAsyncResultValueOnly(
 	c := check.Begin(ctx, server, "submodelrepository.GetOperationAsyncResultValueOnly")
 	c.Identifier("submodelIdentifier", submodelIdentifier)
 	c.IDShortPath(idShortPath)
-	c.Identifier("handleID", handleID)
+	c.PathSegment("handleID", handleID)
 	return check.Do(c, func(s client.Server) (types.IOperationResultValueOnly, error) {
 		return submodelrepository.GetOperationAsyncResultValueOnly(ctx, s, submodelIdentifier, idShortPath, handleID)
 	}, func(x *check.Exchange, got types.IOperationResultValueOnly) {

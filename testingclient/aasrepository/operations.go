@@ -169,7 +169,7 @@ func GetOperationAsyncStatus(
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
 	c.IDShortPath(idShortPath)
-	c.Identifier("handleID", handleID)
+	c.PathSegment("handleID", handleID)
 	return check.Do(c, func(s client.Server) (types.IBaseOperationResult, error) {
 		return aasrepository.GetOperationAsyncStatus(ctx, s, aasIdentifier, submodelIdentifier, idShortPath, handleID)
 	}, func(x *check.Exchange, got types.IBaseOperationResult) {
@@ -193,7 +193,7 @@ func GetOperationAsyncResult(
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
 	c.IDShortPath(idShortPath)
-	c.Identifier("handleID", handleID)
+	c.PathSegment("handleID", handleID)
 	return check.Do(c, func(s client.Server) (types.IOperationResult, error) {
 		return aasrepository.GetOperationAsyncResult(ctx, s, aasIdentifier, submodelIdentifier, idShortPath, handleID)
 	}, func(x *check.Exchange, got types.IOperationResult) {
@@ -218,7 +218,7 @@ func GetOperationAsyncResultValueOnly(
 	c.Identifier("aasIdentifier", aasIdentifier)
 	c.Identifier("submodelIdentifier", submodelIdentifier)
 	c.IDShortPath(idShortPath)
-	c.Identifier("handleID", handleID)
+	c.PathSegment("handleID", handleID)
 	return check.Do(c, func(s client.Server) (types.IOperationResultValueOnly, error) {
 		return aasrepository.GetOperationAsyncResultValueOnly(ctx, s, aasIdentifier, submodelIdentifier, idShortPath, handleID)
 	}, func(x *check.Exchange, got types.IOperationResultValueOnly) {

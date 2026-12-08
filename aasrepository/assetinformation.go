@@ -44,7 +44,11 @@ func buildGetAssetInformation(
 	baseURL string,
 	aasIdentifier string,
 ) (*http.Request, error) {
-	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, shellPath(aasIdentifier)+"/asset-information", ""), nil)
+	path, err := shellPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodGet, exchange.URL(baseURL, path+"/asset-information", ""), nil)
 }
 
 func parseGetAssetInformation(response *http.Response) (types.IAssetInformation, error) {
@@ -86,7 +90,11 @@ func buildPutAssetInformation(
 	if assetInformation == nil {
 		return nil, exchange.InvalidArgument("expected the asset information, but got nil")
 	}
-	return jsonbody.NewInstanceRequest(ctx, http.MethodPut, exchange.URL(baseURL, shellPath(aasIdentifier)+"/asset-information", ""), assetInformation)
+	path, err := shellPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewInstanceRequest(ctx, http.MethodPut, exchange.URL(baseURL, path+"/asset-information", ""), assetInformation)
 }
 
 func parsePutAssetInformation(response *http.Response) error {
@@ -122,8 +130,12 @@ func buildGetThumbnail(
 	baseURL string,
 	aasIdentifier string,
 ) (*http.Request, error) {
+	path, err := thumbnailPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	request, err := http.NewRequestWithContext(
-		ctx, http.MethodGet, exchange.URL(baseURL, thumbnailPath(aasIdentifier), ""), http.NoBody,
+		ctx, http.MethodGet, exchange.URL(baseURL, path, ""), http.NoBody,
 	)
 	if err != nil {
 		return nil, exchange.InvalidArgument("the request can not be built: %v", err)
@@ -183,8 +195,12 @@ func buildPutThumbnail(
 	if options == nil {
 		options = &PutThumbnailOptions{}
 	}
+	path, err := thumbnailPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return multipart.NewRequest(
-		ctx, http.MethodPut, exchange.URL(baseURL, thumbnailPath(aasIdentifier), ""),
+		ctx, http.MethodPut, exchange.URL(baseURL, path, ""),
 		multipart.File{Content: content, FileName: options.FileName, ContentType: options.ContentType},
 	)
 }
@@ -220,7 +236,11 @@ func buildDeleteThumbnail(
 	baseURL string,
 	aasIdentifier string,
 ) (*http.Request, error) {
-	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, thumbnailPath(aasIdentifier), ""), nil)
+	path, err := thumbnailPath(aasIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return jsonbody.NewRequest(ctx, http.MethodDelete, exchange.URL(baseURL, path, ""), nil)
 }
 
 func parseDeleteThumbnail(response *http.Response) error {

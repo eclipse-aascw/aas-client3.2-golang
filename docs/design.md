@@ -217,10 +217,13 @@ checks (`testingclient/internal/check`), dropping the connection in the middle
 of a request (`testingclient/internal/interruption`), following the
 asynchronous requests (`testingclient/internal/progress`) and capturing the
 state of a resource (`testingclient/internal/snapshot`), and for its variants,
-checking the effect of a call (`testingclient/sequential/internal/effect`),
-recording the history (`testingclient/concurrent/internal/tracking`) and
-generating the concurrent packages
-(`testingclient/concurrent/internal/generator`).
+checking the effect of a call (`testingclient/sequential/internal/effect`)
+and testing these checks against fake servers
+(`testingclient/sequential/internal/effecttest`), keeping the history and
+checking the reads against it (`testingclient/concurrent/internal/record`),
+recording the operations of the generated packages in it
+(`testingclient/concurrent/internal/tracking`) and generating the concurrent
+packages (`testingclient/concurrent/internal/generator`).
 
 ## Transport
 
@@ -860,12 +863,12 @@ The iterator stops at the first page without a cursor, and also at an empty
 cursor, which the specification forbids (Constraint AASa-001), since passing
 it back would most probably restart the listing. If the server gives a cursor
 which it has already given before, the iterator yields a
-`*client.RepeatedCursorError` instead of looping forever. A server which
-keeps giving empty pages with new cursors would still keep the iteration
-going, so after `client.MaxEmptyPages` (100) pages in a row without items the
-iterator yields `client.ErrTooManyEmptyPages`. The limit is generous, since a
-server which filters the items after paging them, for example by the access
-rules, gives empty pages legitimately.
+`*client.RepeatedCursorError` instead of looping forever. Part 2 allows a
+page with fewer items than the limit, and a server which filters the items
+after paging them, for example by the access rules, gives long runs of empty
+pages legitimately. Hence the iterator follows empty pages with ever new
+cursors without a limit of its own; a deadline in the context of the calls
+bounds the iteration.
 
 Part 2 allows the servers to add properties of their own to the pages, such
 as `totalCount` in the paging metadata, but aas-core3.2-golang refuses every
@@ -920,8 +923,11 @@ A response which can not be de-serialized gives a
 the body and the de-serialization error (`Unwrap`). Arguments which the client
 refuses before sending anything (an empty sequence for a bulk operation, a
 query which selects the other kind of result, a value which has no ValueOnly
-serialization, an ID-short path or a handle which is `""`, `"."` or `".."`)
-give an error that matches `client.ErrInvalidArgument`. The
+serialization, an ID-short path or the handle of an invocation or a bulk
+operation which is `""`, `"."` or `".."`, and an identifier or the handle of
+an AASX upload which is `""`; these are encoded in base64url, so `"."` and
+`".."` are harmless there) give an error that matches
+`client.ErrInvalidArgument`. The
 functions never panic on their input.
 
 The client is strict about the `Content-Type` of the responses which it
@@ -1037,20 +1043,24 @@ the Python client: the prose, the data type to value mapping and the examples
 of Part 1, the OpenAPI of Part 2, and [Eclipse BaSyx Go components][basyx-go]
 where they are silent. In particular, the elements without a value are left
 out, except in a submodel element list, where they are `null` so that the
-indices are the same as in the normal serialization, and the integral numbers
-are written without a fraction (`5`, not `5.0`) if they are safe integers; an
-integral `xs:double` beyond them, such as `9007199254740992`, keeps its
-fraction (`9007199254740992.0`), since Part 1 limits the integers to the safe
-range. Both clients serialize the
-same instances to the same bytes; the shared golden files check this.
+indices are the same as in the normal serialization. The integers, and the
+`xs:decimal`s without a fraction in their lexical form, are written without
+one (`5`); the other numbers, every `xs:double` and `xs:float` and the
+`xs:decimal`s with a fraction, are written as Python writes a float, with a
+fraction also if they are integral (`5.0`, `9007199254740992.0`, `1e+16`),
+since the Python client holds them as floats. Both clients serialize the same
+instances to the same bytes; the shared golden files and a table of the bytes
+of `json.dumps` of Python check this.
 
 **Specific asset IDs.** Part 1 and Part 2 disagree on the specific asset IDs
 of an entity. The prose of Part 1 keeps them in the ValueOnly serialization as
 they are in the normal one, an array of specific asset IDs with `name`,
-`value` and the optional attributes. The OpenAPI of Part 2, and aas-core, give
-an array of objects with a single key instead, the name mapped to the value
-(`[{"serialNumber": "1234"}]`), which drops the other attributes. The client
-follows the prose of Part 1. The testing client accepts both forms from a
+`value` and the optional attributes. The OpenAPI of Part 2, the JSON schema
+of Part 1 and aas-core give an array of objects with a single key instead,
+the name mapped to the value (`[{"serialNumber": "1234"}]`), which drops the
+other attributes. The client follows the prose of Part 1, as [Eclipse BaSyx
+Go components][basyx-go] v1.1.5 do, which produce and accept only that form.
+The testing client accepts both forms from a
 server: when it compares the values read from a server with those which follow
 from the normal view (package `testingclient/routes`), it compares the
 specific asset IDs by their names and values if the serializations differ
@@ -1471,7 +1481,11 @@ func (t *BearerTransport) send(req *http.Request) (*http.Response, error) {
 
 With the client credentials flow of `golang.org/x/oauth2`, the token
 provider wraps the token source of `clientcredentials.Config`, and starts a
-new one to invalidate the token:
+new one to invalidate the token. The token source fetches the tokens with
+`http.DefaultClient` unless its context carries another `*http.Client` under
+`oauth2.HTTPClient`, and its `Token` takes no context, so the provider gives
+it a client with a timeout and stops waiting when the request ends; otherwise
+a stalled identity provider blocks every request:
 
 ```go
 type ClientCredentials struct {
@@ -1481,27 +1495,52 @@ type ClientCredentials struct {
 	source oauth2.TokenSource
 }
 
-func (c *ClientCredentials) Token(context.Context) (string, error) {
+func (c *ClientCredentials) Token(ctx context.Context) (string, error) {
 	c.mu.Lock()
 	if c.source == nil {
 		// NOTE: The source keeps its context for the later tokens, so it
 		// must not be the context of a single request.
-		c.source = c.Config.TokenSource(context.Background())
+		c.source = c.Config.TokenSource(context.WithValue(context.Background(),
+			oauth2.HTTPClient, &http.Client{Timeout: 30 * time.Second}))
 	}
 	source := c.source
 	c.mu.Unlock()
 
-	token, err := source.Token()
-	if err != nil {
-		return "", err
+	type result struct {
+		token *oauth2.Token
+		err   error
 	}
-	return token.AccessToken, nil
+	// NOTE: Token of the source takes no context; the buffer lets the
+	// goroutine finish after the request has given up.
+	done := make(chan result, 1)
+	go func() {
+		token, err := source.Token()
+		done <- result{token, err}
+	}()
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case r := <-done:
+		if r.err != nil {
+			return "", r.err
+		}
+		return r.token.AccessToken, nil
+	}
 }
 
 func (c *ClientCredentials) Invalidate() {
 	c.mu.Lock()
 	c.source = nil
 	c.mu.Unlock()
+}
+
+config := &clientcredentials.Config{
+	ClientID:     clientID,
+	ClientSecret: clientSecret,
+	TokenURL:     "https://idp.example.com/token",
+	// NOTE: Without an AuthStyle, x/oauth2 retries a failed token request
+	// with the other style, which doubles the time of a failing fetch.
+	AuthStyle: oauth2.AuthStyleInHeader,
 }
 
 server := client.Server{
@@ -1719,7 +1758,13 @@ identifier against the writes: not invented, regular and, recorded but not
 enforced by default, atomic. The history is carried by the `*http.Client` of
 the server, so the signatures stay the same as in the client. The packages are
 generated from the testing client by a generator under `internal/`, which
-lists the tracked operations; a unit test checks that they are up to date.
+lists the tracked operations; a unit test checks that they are up to date. A
+write through the shell stops checking the reads of the submodel, which the
+Submodel Repository API serves at the same base URL in an AAS environment. A
+resource which is also written in another way (the concurrent packages of the
+Submodel API or the AAS API at its endpoint, a separate service on the same
+database, or the synchronization of a registry) must be written through one
+API only, or its reads may be blamed for writes which the history did not see.
 
 **Same module.** The testing client needs no dependency the client does not
 have, so it lives in the same module and is released with it. The users who
@@ -1845,10 +1890,12 @@ The live tests run on a developer's machine whenever deemed necessary.
 ### Continuous Integration
 
 CI runs the same checks as aas-core3.2-golang: `gofmt`, `go vet`, the unit
-tests on the Go version of `go.mod` and on the latest stable Go, with
-coverage, `govulncheck`, and the REUSE check. It also runs `golangci-lint`
-with the configuration in `.golangci.yml`: the standard linters, `revive` and
-`unparam`.
+tests on the Go version of `go.mod` and on the latest stable Go, with the race
+detector and coverage, `govulncheck`, and the REUSE check. It also runs
+`golangci-lint` with the configuration in `.golangci.yml`: the standard
+linters, `revive` and `unparam`, and checks that the tests of every package of
+the testing client run it (`bash _dev_scripts/check_testingclient_coverage.sh`,
+which lists the packages that only the tests of other packages run).
 
 ## Releases
 

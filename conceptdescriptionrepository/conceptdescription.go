@@ -41,8 +41,12 @@ func GetConceptDescriptionByID(
 func buildGetConceptDescriptionByID(
 	ctx context.Context, baseURL string, cdIdentifier string,
 ) (*http.Request, error) {
+	path, err := conceptDescriptionPath(cdIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewRequest(
-		ctx, http.MethodGet, exchange.URL(baseURL, conceptDescriptionPath(cdIdentifier), ""), nil,
+		ctx, http.MethodGet, exchange.URL(baseURL, path, ""), nil,
 	)
 }
 
@@ -89,8 +93,12 @@ func buildPutConceptDescriptionByID(
 	if conceptDescription == nil {
 		return nil, exchange.InvalidArgument("expected a concept description, but got nil")
 	}
+	path, err := conceptDescriptionPath(cdIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewInstanceRequest(
-		ctx, http.MethodPut, exchange.URL(baseURL, conceptDescriptionPath(cdIdentifier), ""),
+		ctx, http.MethodPut, exchange.URL(baseURL, path, ""),
 		conceptDescription,
 	)
 }
@@ -124,8 +132,12 @@ func DeleteConceptDescriptionByID(
 func buildDeleteConceptDescriptionByID(
 	ctx context.Context, baseURL string, cdIdentifier string,
 ) (*http.Request, error) {
+	path, err := conceptDescriptionPath(cdIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewRequest(
-		ctx, http.MethodDelete, exchange.URL(baseURL, conceptDescriptionPath(cdIdentifier), ""), nil,
+		ctx, http.MethodDelete, exchange.URL(baseURL, path, ""), nil,
 	)
 }
 
@@ -165,8 +177,12 @@ func GetConceptDescriptionByIDSigned(
 func buildGetConceptDescriptionByIDSigned(
 	ctx context.Context, baseURL string, cdIdentifier string,
 ) (*http.Request, error) {
+	path, err := conceptDescriptionPath(cdIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return signed.NewRequest(
-		ctx, exchange.URL(baseURL, conceptDescriptionPath(cdIdentifier)+"/$signed", ""),
+		ctx, exchange.URL(baseURL, path+"/$signed", ""),
 	)
 }
 

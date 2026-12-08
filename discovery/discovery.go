@@ -42,8 +42,12 @@ import (
 
 // assetLinksPath gives the path of the asset links of the shell with the
 // identifier.
-func assetLinksPath(aasIdentifier string) string {
-	return "/lookup/shells/" + exchange.EncodeID(aasIdentifier)
+func assetLinksPath(aasIdentifier string) (string, error) {
+	segment, err := exchange.IDSegment("AAS identifier", aasIdentifier)
+	if err != nil {
+		return "", err
+	}
+	return "/lookup/shells/" + segment, nil
 }
 
 // specificAssetIDsFromJsonable parses a bare JSON array of specific asset

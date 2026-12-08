@@ -41,20 +41,36 @@ import (
 
 // shellPath gives the path of the Asset Administration Shell with the
 // identifier.
-func shellPath(aasIdentifier string) string {
-	return "/shells/" + exchange.EncodeID(aasIdentifier)
+func shellPath(aasIdentifier string) (string, error) {
+	segment, err := exchange.IDSegment("AAS identifier", aasIdentifier)
+	if err != nil {
+		return "", err
+	}
+	return "/shells/" + segment, nil
 }
 
 // thumbnailPath gives the path of the thumbnail of the asset of the Asset
 // Administration Shell with the identifier.
-func thumbnailPath(aasIdentifier string) string {
-	return shellPath(aasIdentifier) + "/asset-information/thumbnail"
+func thumbnailPath(aasIdentifier string) (string, error) {
+	path, err := shellPath(aasIdentifier)
+	if err != nil {
+		return "", err
+	}
+	return path + "/asset-information/thumbnail", nil
 }
 
 // submodelPath gives the path of the submodel with the identifier through
 // the Asset Administration Shell with the identifier.
-func submodelPath(aasIdentifier string, submodelIdentifier string) string {
-	return shellPath(aasIdentifier) + "/submodels/" + exchange.EncodeID(submodelIdentifier)
+func submodelPath(aasIdentifier string, submodelIdentifier string) (string, error) {
+	path, err := shellPath(aasIdentifier)
+	if err != nil {
+		return "", err
+	}
+	segment, err := exchange.IDSegment("submodel identifier", submodelIdentifier)
+	if err != nil {
+		return "", err
+	}
+	return path + "/submodels/" + segment, nil
 }
 
 // shellsQuery builds the query to filter and page the Asset Administration

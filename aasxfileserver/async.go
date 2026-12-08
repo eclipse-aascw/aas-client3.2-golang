@@ -23,9 +23,10 @@ import (
 // The OpenAPI gives the handle in the path "UTF8-BASE64-URL-encoded". Unlike
 // the handles of the invocations, which the client takes from the Location
 // the server gives, this handle comes from the body as it is, so the client
-// encodes it.
-func handleSegment(handleID string) string {
-	return exchange.EncodeID(handleID)
+// encodes it. The encoding makes "." and ".." harmless, so only the handle
+// "" is refused.
+func handleSegment(handleID string) (string, error) {
+	return exchange.IDSegment("handle", handleID)
 }
 
 // PostAsyncAASXPackageOptions are the optional parameters of
@@ -118,9 +119,13 @@ func GetAASXAsyncStatus(
 func buildGetAASXAsyncStatus(
 	ctx context.Context, baseURL string, handleID string,
 ) (*http.Request, error) {
+	segment, err := handleSegment(handleID)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewRequest(
 		ctx, http.MethodGet,
-		exchange.URL(baseURL, "/packages-async/status/"+handleSegment(handleID), ""),
+		exchange.URL(baseURL, "/packages-async/status/"+segment, ""),
 		nil,
 	)
 }
@@ -157,9 +162,13 @@ func GetAASXAsyncResult(
 func buildGetAASXAsyncResult(
 	ctx context.Context, baseURL string, handleID string,
 ) (*http.Request, error) {
+	segment, err := handleSegment(handleID)
+	if err != nil {
+		return nil, err
+	}
 	return jsonbody.NewRequest(
 		ctx, http.MethodGet,
-		exchange.URL(baseURL, "/packages-async/result/"+handleSegment(handleID), ""),
+		exchange.URL(baseURL, "/packages-async/result/"+segment, ""),
 		nil,
 	)
 }

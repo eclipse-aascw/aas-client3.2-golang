@@ -8,7 +8,6 @@ import (
 	"context"
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
-	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/internal/snapshot"
 	"github.com/eclipse-aascw/aas-client3.2-golang/testingclient/sequential/internal/effect"
 	base "github.com/eclipse-aascw/aas-client3.2-golang/testingclient/submodel"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
@@ -46,9 +45,7 @@ func PutSubmodel(
 ) error {
 	return effect.RunNone(server, "submodel.PutSubmodel", storedSubmodel(ctx, server), func(s client.Server) error {
 		return base.PutSubmodel(ctx, s, submodel)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.Same(submodel, after.Value), "The server stores the submodel as sent")
-	})
+	}, effect.SubmodelReplaced(submodel))
 }
 
 // PatchSubmodel updates the submodel with the attributes set in submodel.
@@ -64,9 +61,7 @@ func PatchSubmodel(
 ) error {
 	return effect.RunNone(server, "submodel.PatchSubmodel", storedSubmodel(ctx, server), func(s client.Server) error {
 		return base.PatchSubmodel(ctx, s, submodel)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(after.Exists, "The patched submodel still exists")
-	})
+	}, effect.SubmodelStillExists)
 }
 
 // GetSubmodelMetadata gets the metadata of the submodel.
@@ -92,9 +87,7 @@ func PatchSubmodelMetadata(
 ) error {
 	return effect.RunNone(server, "submodel.PatchSubmodelMetadata", storedSubmodel(ctx, server), func(s client.Server) error {
 		return base.PatchSubmodelMetadata(ctx, s, submodelMetadata)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.MetadataPatched(before.Value, after.Value, nil), "The patch of the metadata leaves the submodel elements as they were")
-	})
+	}, effect.SubmodelMetadataPatched)
 }
 
 // GetSubmodelValueOnlyOptions are the optional parameters of
@@ -129,10 +122,7 @@ func PatchSubmodelValueOnly(
 ) error {
 	return effect.RunNone(server, "submodel.PatchSubmodelValueOnly", storedSubmodel(ctx, server), func(s client.Server) error {
 		return base.PatchSubmodelValueOnly(ctx, s, submodel)
-	}, func(c *effect.Call, before, after snapshot.State[types.ISubmodel]) {
-		c.Ensure(snapshot.ValuesPatched(before.Value, after.Value, nil), "The patch of the values changes nothing but the values")
-		c.Ensure(snapshot.ValuesStored(submodel, after.Value, nil), "The normal view of the submodel gives back the values which were patched")
-	})
+	}, effect.SubmodelValuesPatched(submodel))
 }
 
 // GetSubmodelReference gets a reference to the submodel.

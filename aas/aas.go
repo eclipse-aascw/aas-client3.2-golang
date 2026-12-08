@@ -48,6 +48,10 @@ const thumbnailPath = shellPath + "/asset-information/thumbnail"
 
 // submodelPath gives the path of the submodel with the identifier through the
 // shell, relative to its endpoint.
-func submodelPath(submodelIdentifier string) string {
-	return shellPath + "/submodels/" + exchange.EncodeID(submodelIdentifier)
+func submodelPath(submodelIdentifier string) (string, error) {
+	segment, err := exchange.IDSegment("submodel identifier", submodelIdentifier)
+	if err != nil {
+		return "", err
+	}
+	return shellPath + "/submodels/" + segment, nil
 }

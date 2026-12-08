@@ -145,6 +145,9 @@ func GetAllSubmodelElements(
 // as stored by the server.
 //
 // Implements PostSubmodelElement_AasRepository: POST /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func PostSubmodelElement(
 	ctx context.Context,
 	server client.Server,
@@ -152,6 +155,7 @@ func PostSubmodelElement(
 	submodelIdentifier string,
 	submodelElement types.ISubmodelElement,
 ) (types.ISubmodelElement, error) {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.PostSubmodelElement(ctx, server, aasIdentifier, submodelIdentifier, submodelElement)
 }
 
@@ -257,6 +261,9 @@ func GetSubmodelElementByPath(
 // entity at the ID-short path, and gives it as stored by the server.
 //
 // Implements PostSubmodelElementByPath_AasRepository: POST /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func PostSubmodelElementByPath(
 	ctx context.Context,
 	server client.Server,
@@ -265,6 +272,7 @@ func PostSubmodelElementByPath(
 	idShortPath string,
 	submodelElement types.ISubmodelElement,
 ) (types.ISubmodelElement, error) {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.PostSubmodelElementByPath(ctx, server, aasIdentifier, submodelIdentifier, idShortPath, submodelElement)
 }
 
@@ -272,6 +280,9 @@ func PostSubmodelElementByPath(
 // creates it if there is none.
 //
 // Implements PutSubmodelElementByPath_AasRepository: PUT /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func PutSubmodelElementByPath(
 	ctx context.Context,
 	server client.Server,
@@ -280,6 +291,7 @@ func PutSubmodelElementByPath(
 	idShortPath string,
 	submodelElement types.ISubmodelElement,
 ) error {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.PutSubmodelElementByPath(ctx, server, aasIdentifier, submodelIdentifier, idShortPath, submodelElement)
 }
 
@@ -291,6 +303,9 @@ type PatchSubmodelElementValueByPathOptions = base.PatchSubmodelElementValueByPa
 // with the attributes set in submodelElement.
 //
 // Implements PatchSubmodelElementValueByPath_AasRepository: PATCH /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func PatchSubmodelElementValueByPath(
 	ctx context.Context,
 	server client.Server,
@@ -300,12 +315,16 @@ func PatchSubmodelElementValueByPath(
 	submodelElement types.ISubmodelElement,
 	options *PatchSubmodelElementValueByPathOptions,
 ) error {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.PatchSubmodelElementValueByPath(ctx, server, aasIdentifier, submodelIdentifier, idShortPath, submodelElement, options)
 }
 
 // DeleteSubmodelElementByPath deletes the element at the ID-short path.
 //
 // Implements DeleteSubmodelElementByPath_AasRepository: DELETE /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func DeleteSubmodelElementByPath(
 	ctx context.Context,
 	server client.Server,
@@ -313,6 +332,7 @@ func DeleteSubmodelElementByPath(
 	submodelIdentifier string,
 	idShortPath string,
 ) error {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.DeleteSubmodelElementByPath(ctx, server, aasIdentifier, submodelIdentifier, idShortPath)
 }
 
@@ -334,6 +354,9 @@ func GetSubmodelElementByPathMetadata(
 // at the ID-short path.
 //
 // Implements PatchSubmodelElementValueByPath-Metadata: PATCH /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/$metadata
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func PatchSubmodelElementValueByPathMetadata(
 	ctx context.Context,
 	server client.Server,
@@ -342,6 +365,7 @@ func PatchSubmodelElementValueByPathMetadata(
 	idShortPath string,
 	submodelElementMetadata types.ISubmodelElementMetadata,
 ) error {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.PatchSubmodelElementValueByPathMetadata(ctx, server, aasIdentifier, submodelIdentifier, idShortPath, submodelElementMetadata)
 }
 
@@ -376,6 +400,9 @@ type PatchSubmodelElementValueByPathValueOnlyOptions = base.PatchSubmodelElement
 // [client.ErrInvalidArgument].
 //
 // Implements PatchSubmodelElementValueByPath-ValueOnly: PATCH /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/$value
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func PatchSubmodelElementValueByPathValueOnly(
 	ctx context.Context,
 	server client.Server,
@@ -385,6 +412,7 @@ func PatchSubmodelElementValueByPathValueOnly(
 	submodelElement types.ISubmodelElement,
 	options *PatchSubmodelElementValueByPathValueOnlyOptions,
 ) error {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.PatchSubmodelElementValueByPathValueOnly(ctx, server, aasIdentifier, submodelIdentifier, idShortPath, submodelElement, options)
 }
 
@@ -449,6 +477,9 @@ type PutFileByPathOptions = base.PutFileByPathOptions
 // content otherwise during the upload.
 //
 // Implements PutFileByPath_AasRepository: PUT /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/attachment
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func PutFileByPath(
 	ctx context.Context,
 	server client.Server,
@@ -458,6 +489,7 @@ func PutFileByPath(
 	content io.ReadSeeker,
 	options *PutFileByPathOptions,
 ) error {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.PutFileByPath(ctx, server, aasIdentifier, submodelIdentifier, idShortPath, content, options)
 }
 
@@ -465,6 +497,9 @@ func PutFileByPath(
 // path.
 //
 // Implements DeleteFileByPath_AasRepository: DELETE /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/attachment
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func DeleteFileByPath(
 	ctx context.Context,
 	server client.Server,
@@ -472,6 +507,7 @@ func DeleteFileByPath(
 	submodelIdentifier string,
 	idShortPath string,
 ) error {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.DeleteFileByPath(ctx, server, aasIdentifier, submodelIdentifier, idShortPath)
 }
 
@@ -481,6 +517,9 @@ func DeleteFileByPath(
 // the result.
 //
 // Implements InvokeOperation_AasRepository: POST /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/invoke
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func InvokeOperation(
 	ctx context.Context,
 	server client.Server,
@@ -489,6 +528,7 @@ func InvokeOperation(
 	idShortPath string,
 	operationRequest types.IOperationRequest,
 ) (types.IOperationResult, error) {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.InvokeOperation(ctx, server, aasIdentifier, submodelIdentifier, idShortPath, operationRequest)
 }
 
@@ -499,6 +539,9 @@ func InvokeOperation(
 // the result.
 //
 // Implements InvokeOperation-ValueOnly_AasRepository: POST /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/invoke/$value
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func InvokeOperationValueOnly(
 	ctx context.Context,
 	server client.Server,
@@ -507,6 +550,7 @@ func InvokeOperationValueOnly(
 	idShortPath string,
 	operationRequest types.IOperationRequestValueOnly,
 ) (types.IOperationResultValueOnly, error) {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.InvokeOperationValueOnly(ctx, server, aasIdentifier, submodelIdentifier, idShortPath, operationRequest)
 }
 
@@ -538,6 +582,9 @@ func InvokeOperationValueOnly(
 //	}
 //
 // Implements InvokeOperationAsync_AasRepository: POST /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/invoke-async
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func InvokeOperationAsync(
 	ctx context.Context,
 	server client.Server,
@@ -546,6 +593,7 @@ func InvokeOperationAsync(
 	idShortPath string,
 	operationRequest types.IOperationRequestAsync,
 ) (types.IOperationHandle, error) {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.InvokeOperationAsync(ctx, server, aasIdentifier, submodelIdentifier, idShortPath, operationRequest)
 }
 
@@ -554,6 +602,9 @@ func InvokeOperationAsync(
 // gives the handle of the invocation; poll it as for [InvokeOperationAsync].
 //
 // Implements InvokeOperationAsync-ValueOnly_AasRepository: POST /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/invoke-async/$value
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func InvokeOperationAsyncValueOnly(
 	ctx context.Context,
 	server client.Server,
@@ -562,6 +613,7 @@ func InvokeOperationAsyncValueOnly(
 	idShortPath string,
 	operationRequest types.IOperationRequestAsyncValueOnly,
 ) (types.IOperationHandle, error) {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.InvokeOperationAsyncValueOnly(ctx, server, aasIdentifier, submodelIdentifier, idShortPath, operationRequest)
 }
 
@@ -874,7 +926,8 @@ func GetSubmodelByID(
 // Implements PutSubmodelById_AasRepository: PUT /shells/{aasIdentifier}/submodels/{submodelIdentifier}
 //
 // The concurrent testing client stops checking the reads of the shell, since
-// the operation changes it only in part.
+// the operation changes it only in part, and of the submodel, which it changes
+// through the shell.
 func PutSubmodelByID(
 	ctx context.Context,
 	server client.Server,
@@ -882,6 +935,7 @@ func PutSubmodelByID(
 	submodelIdentifier string,
 	submodel types.ISubmodel,
 ) error {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	tracking.Untrack(server, key(server, aasIdentifier))
 	return base.PutSubmodelByID(ctx, server, aasIdentifier, submodelIdentifier, submodel)
 }
@@ -890,6 +944,9 @@ func PutSubmodelByID(
 // Asset Administration Shell with the attributes set in submodel.
 //
 // Implements PatchSubmodel_AasRepository: PATCH /shells/{aasIdentifier}/submodels/{submodelIdentifier}
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func PatchSubmodel(
 	ctx context.Context,
 	server client.Server,
@@ -897,6 +954,7 @@ func PatchSubmodel(
 	submodelIdentifier string,
 	submodel types.ISubmodel,
 ) error {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.PatchSubmodel(ctx, server, aasIdentifier, submodelIdentifier, submodel)
 }
 
@@ -906,13 +964,15 @@ func PatchSubmodel(
 // Implements DeleteSubmodelById_AasRepository: DELETE /shells/{aasIdentifier}/submodels/{submodelIdentifier}
 //
 // The concurrent testing client stops checking the reads of the shell, since
-// the operation changes it only in part.
+// the operation changes it only in part, and of the submodel, which it changes
+// through the shell.
 func DeleteSubmodelByID(
 	ctx context.Context,
 	server client.Server,
 	aasIdentifier string,
 	submodelIdentifier string,
 ) error {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	tracking.Untrack(server, key(server, aasIdentifier))
 	return base.DeleteSubmodelByID(ctx, server, aasIdentifier, submodelIdentifier)
 }
@@ -934,6 +994,9 @@ func GetSubmodelByIDMetadata(
 // given identifier through the Asset Administration Shell.
 //
 // Implements PatchSubmodelById-Metadata_AasRepository: PATCH /shells/{aasIdentifier}/submodels/{submodelIdentifier}/$metadata
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func PatchSubmodelByIDMetadata(
 	ctx context.Context,
 	server client.Server,
@@ -941,6 +1004,7 @@ func PatchSubmodelByIDMetadata(
 	submodelIdentifier string,
 	submodelMetadata types.ISubmodelMetadata,
 ) error {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.PatchSubmodelByIDMetadata(ctx, server, aasIdentifier, submodelIdentifier, submodelMetadata)
 }
 
@@ -970,6 +1034,9 @@ func GetSubmodelByIDValueOnly(
 // without a value, such as operations, are left out.
 //
 // Implements PatchSubmodelById-ValueOnly_AasRepository: PATCH /shells/{aasIdentifier}/submodels/{submodelIdentifier}/$value
+//
+// The concurrent testing client stops checking the reads of the submodel, which
+// the operation changes through the shell.
 func PatchSubmodelByIDValueOnly(
 	ctx context.Context,
 	server client.Server,
@@ -977,6 +1044,7 @@ func PatchSubmodelByIDValueOnly(
 	submodelIdentifier string,
 	submodel types.ISubmodel,
 ) error {
+	tracking.Untrack(server, history.Key{Kind: "submodel", BaseURL: server.BaseURL, ID: submodelIdentifier})
 	return base.PatchSubmodelByIDValueOnly(ctx, server, aasIdentifier, submodelIdentifier, submodel)
 }
 

@@ -92,3 +92,14 @@ func TestEmptyHandleIsAPrecondition(t *testing.T) {
 	err := asyncbulk.BulkGetAsyncResult(t.Context(), server(), "")
 	violation(t, err, "precondition")
 }
+
+func TestDotSegmentHandleIsAPrecondition(t *testing.T) {
+	// NOTE: The client sends the handle as a path segment, and ".." would
+	// address another resource.
+	s, transport := golden.NewServer()
+	_, err := asyncbulk.BulkGetAsyncStatus(t.Context(), s, "..")
+	violation(t, err, "precondition")
+	if len(transport.Exchanges()) != 0 {
+		t.Fatalf("expected no request, but got %d", len(transport.Exchanges()))
+	}
+}

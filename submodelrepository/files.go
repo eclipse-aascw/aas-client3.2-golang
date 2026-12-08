@@ -41,7 +41,11 @@ func buildGetFileByPath(
 	submodelIdentifier string,
 	idShortPath string,
 ) (*http.Request, error) {
-	return submodelops.BuildGetFileByPath(ctx, baseURL, submodelPath(submodelIdentifier), idShortPath)
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildGetFileByPath(ctx, baseURL, path, idShortPath)
 }
 
 // DeleteFileByPath deletes the content of the file element at the ID-short
@@ -73,7 +77,11 @@ func buildDeleteFileByPath(
 	submodelIdentifier string,
 	idShortPath string,
 ) (*http.Request, error) {
-	return submodelops.BuildDeleteFileByPath(ctx, baseURL, submodelPath(submodelIdentifier), idShortPath)
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
+	return submodelops.BuildDeleteFileByPath(ctx, baseURL, path, idShortPath)
 }
 
 func parseDeleteFileByPath(response *http.Response) error {
@@ -131,8 +139,12 @@ func buildPutFileByPath(
 	if options == nil {
 		options = &PutFileByPathOptions{}
 	}
+	path, err := submodelPath(submodelIdentifier)
+	if err != nil {
+		return nil, err
+	}
 	return submodelops.BuildPutFileByPath(
-		ctx, baseURL, submodelPath(submodelIdentifier), idShortPath, content,
+		ctx, baseURL, path, idShortPath, content,
 		options.FileName, options.ContentType,
 	)
 }
