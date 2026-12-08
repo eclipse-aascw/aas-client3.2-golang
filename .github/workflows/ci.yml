@@ -1,0 +1,108 @@
+# SPDX-FileCopyrightText: 2026 aas-client3.2-golang AUTHORS
+#
+# SPDX-License-Identifier: MIT
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Go tests
+            go_version: ''
+            go_version_file: go.mod
+            publish_coverage: true
+          - name: Go tests (stable)
+            go_version: stable
+            go_version_file: ''
+            publish_coverage: false
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go_version }}
+          go-version-file: ${{ matrix.go_version_file }}
+          cache: false
+
+      - name: Check Go formatting
+        shell: bash
+        run: |
+          unformatted=$(gofmt -l .)
+          if [[ -n "$unformatted" ]]; then
+            printf '%s\n' "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet Go packages
+        run: go vet ./...
+
+      - name: Check that the generated files are up to date
+        shell: bash
+        run: |
+          go generate ./...
+          git diff --exit-code
+
+      - name: Run unit tests with coverage
+        run: go test -covermode atomic -coverpkg=./... -coverprofile="$RUNNER_TEMP/go-coverage.out" ./...
+
+      - name: Upload Go coverage
+        if: matrix.publish_coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-coverage
+          path: ${{ runner.temp }}/go-coverage.out
+          if-no-files-found: error
+
+  govulncheck:
+    name: Vulnerability check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # govulncheck checks the standard library of the Go it runs with, so use
+      # the latest stable release that consumers of the client build with.
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+
+      - name: Run govulncheck
+        run: govulncheck ./...
+
+  openapi:
+    name: OpenAPI as JSON
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install the requirements of the dev scripts
+        run: pip3 install -r _dev_scripts/requirements.txt
+
+      - name: Check that the JSON copies of the OpenAPI are up to date
+        run: python3 _dev_scripts/openapi_to_json.py --check
