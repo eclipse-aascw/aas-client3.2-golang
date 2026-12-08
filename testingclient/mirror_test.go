@@ -1,0 +1,135 @@
+// SPDX-FileCopyrightText: 2026 aas-client3.2-golang AUTHORS
+//
+// SPDX-License-Identifier: MIT
+
+package testingclient_test
+
+import (
+	"bytes"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/printer"
+	"go/token"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// mirrored lists the API packages which the testing client mirrors so far.
+var mirrored = []string{
+	"submodelrepository",
+	"aasrepository",
+	"conceptdescriptionrepository",
+	"aasxfileserver",
+	"serialization",
+	"description",
+}
+
+// declarations are the exported functions and the other exported names of
+// a package.
+type declarations struct {
+	functions map[string]*ast.FuncDecl
+	names     map[string]bool
+}
+
+func parsePackage(t *testing.T, dir string) declarations {
+	t.Helper()
+
+	result := declarations{functions: map[string]*ast.FuncDecl{}, names: map[string]bool{}}
+	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ParseComments)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range file.Decls {
+			switch decl := decl.(type) {
+			case *ast.FuncDecl:
+				if decl.Recv == nil && decl.Name.IsExported() {
+					result.functions[decl.Name.Name] = decl
+				}
+			case *ast.GenDecl:
+				for _, spec := range decl.Specs {
+					switch spec := spec.(type) {
+					case *ast.TypeSpec:
+						result.names[spec.Name.Name] = spec.Name.IsExported()
+					case *ast.ValueSpec:
+						for _, name := range spec.Names {
+							result.names[name.Name] = name.IsExported()
+						}
+					}
+				}
+			}
+		}
+	}
+	return result
+}
+
+func render(t *testing.T, node any) string {
+	t.Helper()
+	var buffer bytes.Buffer
+	if err := printer.Fprint(&buffer, token.NewFileSet(), node); err != nil {
+		t.Fatal(err)
+	}
+	return buffer.String()
+}
+
+// repositoryRoot is the root of the module, the parent of this package.
+func repositoryRoot(t *testing.T) string {
+	t.Helper()
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Dir(wd)
+}
+
+// TestEveryFunctionIsMirrored checks that every mirrored package has every
+// exported function of the client with the same signature and doc comment,
+// that every function goes through check.Begin with its own name, and that
+// the exported types and constants are there as well.
+func TestEveryFunctionIsMirrored(t *testing.T) {
+	root := repositoryRoot(t)
+	for _, pkg := range mirrored {
+		t.Run(pkg, func(t *testing.T) {
+			original := parsePackage(t, filepath.Join(root, pkg))
+			mirror := parsePackage(t, filepath.Join(root, "testingclient", pkg))
+
+			if got, want := slices.Sorted(maps.Keys(mirror.functions)),
+				slices.Sorted(maps.Keys(original.functions)); !slices.Equal(got, want) {
+				t.Fatalf("the exported functions differ:\nmirror: %v\nclient: %v", got, want)
+			}
+
+			for name, want := range original.functions {
+				got := mirror.functions[name]
+				if render(t, got.Type) != render(t, want.Type) {
+					t.Errorf("%s: the signature differs:\n%s\n%s", name, render(t, got.Type), render(t, want.Type))
+				}
+				if got.Doc.Text() != want.Doc.Text() {
+					t.Errorf("%s: the doc comment differs", name)
+				}
+
+				begin := fmt.Sprintf(`check.Begin(ctx, server, "%s.%s")`, pkg, name)
+				if len(got.Body.List) == 0 || !strings.Contains(render(t, got.Body.List[0]), begin) {
+					t.Errorf("%s: expected the function to start with %s", name, begin)
+				}
+			}
+
+			for name, exported := range original.names {
+				if exported && !mirror.names[name] {
+					t.Errorf("the exported name %s of the client is missing", name)
+				}
+			}
+		})
+	}
+}
