@@ -23,8 +23,10 @@ SPDX-License-Identifier = "MIT"
 
 # The OpenAPI documents are copied verbatim from admin-shell-io/aas-specs-api.
 # They are published by IDTA under CC BY 4.0, as stated in their info.license.
+# The JSON files are the same documents, converted from the YAML by
+# _dev_scripts/openapi_to_json.py so that the tests need no YAML library.
 [[annotations]]
-path = "testdata/openapi/**/*.yaml"
+path = ["testdata/openapi/**/*.yaml", "testdata/openapi/**/*.json"]
 precedence = "override"
 SPDX-FileCopyrightText = "Industrial Digital Twin Association e. V."
 SPDX-License-Identifier = "CC-BY-4.0"
