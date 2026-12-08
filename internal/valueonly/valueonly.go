@@ -36,6 +36,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"math"
+	"math/big"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -182,11 +183,37 @@ func primitive(value string, valueType types.DataTypeDefXSD) (any, error) {
 		if err != nil || math.IsInf(number, 0) || math.IsNaN(number) {
 			return nil, fmt.Errorf("expected a finite number in JSON, but got: %q", value)
 		}
+
+		// NOTE: An xs:decimal has an arbitrary precision. We refuse it if the
+		// number written to JSON would have another value, as we refuse the
+		// integers beyond the safe range, instead of rounding it silently.
+		if valueType == types.DataTypeDefXSDDecimal && !sameDecimal(value, number) {
+			return nil, fmt.Errorf(
+				"expected an xs:decimal which a JSON number represents exactly, but got: %q",
+				value,
+			)
+		}
 		return number, nil
 
 	default:
 		return value, nil
 	}
+}
+
+// sameDecimal tells whether number, as written to JSON, has the value of the
+// decimal text.
+func sameDecimal(text string, number float64) bool {
+	written, err := jsonbody.FormatFloat(number)
+	if err != nil {
+		return false
+	}
+
+	expected, ok := new(big.Rat).SetString(text)
+	if !ok {
+		return false
+	}
+	got, ok := new(big.Rat).SetString(written)
+	return ok && expected.Cmp(got) == 0
 }
 
 func integer(value string) (any, error) {

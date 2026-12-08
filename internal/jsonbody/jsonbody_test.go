@@ -6,6 +6,7 @@ package jsonbody_test
 
 import (
 	"math"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -116,10 +117,33 @@ func TestIDsFromJsonable(t *testing.T) {
 		nil,
 		[]any{},
 		map[string]any{"paging_metadata": map[string]any{}, "result": []any{1.0}},
-		map[string]any{"paging_metadata": map[string]any{}, "result": []any{}, "total": 1.0},
 	} {
 		if _, err := jsonbody.IDsFromJsonable(jsonable); err == nil {
 			t.Fatalf("%v: expected an error", jsonable)
+		}
+	}
+}
+
+func TestAdaptPageDropsThePropertiesOfTheServers(t *testing.T) {
+	jsonable, err := jsonbody.Unmarshal([]byte(
+		`{"paging_metadata": {"cursor": "c1", "totalCount": 42}, "result": [], "total": 1}`,
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := jsonbody.AdaptPage(jsonable); err != nil {
+		t.Fatal(err)
+	}
+
+	expected := map[string]any{"paging_metadata": map[string]any{"cursor": "c1"}, "result": []any{}}
+	if !reflect.DeepEqual(jsonable, expected) {
+		t.Fatalf("expected %v, but got %v", expected, jsonable)
+	}
+
+	// NOTE: Everything which is not a page is left to the de-serialization.
+	for _, other := range []any{nil, []any{}, "page", map[string]any{"paging_metadata": "x"}} {
+		if err := jsonbody.AdaptPage(other); err != nil {
+			t.Fatalf("%v: unexpected %v", other, err)
 		}
 	}
 }

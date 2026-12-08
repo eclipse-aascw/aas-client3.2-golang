@@ -88,7 +88,7 @@ func parseGetAllAssetAdministrationShellIDsByAssetLink(response *http.Response) 
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonbody.IDsFromJsonable)
+	return jsonbody.ParsePage(response, jsonbody.IDsFromJsonable)
 }
 
 // SearchAllAssetAdministrationShellIDsByAssetLinkOptions are the optional
@@ -149,7 +149,7 @@ func parseSearchAllAssetAdministrationShellIDsByAssetLink(response *http.Respons
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonbody.IDsFromJsonable)
+	return jsonbody.ParsePage(response, jsonbody.IDsFromJsonable)
 }
 
 // GetAllAssetLinksByID gets the asset IDs linked to the shell with the given

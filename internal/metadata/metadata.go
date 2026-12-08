@@ -61,12 +61,14 @@ func AppendSuffix(jsonable any) error {
 	return nil
 }
 
-// appendSuffixToItems applies [AppendSuffix] to every item of a page.
+// appendSuffixToItems applies [AppendSuffix] to every item of a page, after
+// jsonbody.AdaptPage.
 func appendSuffixToItems(jsonable any) error {
 	object, ok := jsonable.(map[string]any)
 	if !ok {
 		return nil
 	}
+	_ = jsonbody.AdaptPage(object)
 
 	items, _ := object["result"].([]any)
 	for _, item := range items {

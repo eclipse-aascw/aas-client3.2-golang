@@ -24,7 +24,10 @@ type Download struct {
 	// ContentLength as the server announced it, or -1 if it did not.
 	ContentLength int64
 
-	// FileName from Content-Disposition (filename or filename*), or "".
+	// FileName from Content-Disposition (filename or filename*), else from
+	// X-FileName, which Part 2 gives for the AASX packages, or "". It is
+	// given by the server, so it may contain a path such as "../x": do not
+	// use it as a local path without cleaning it.
 	FileName string
 
 	body io.ReadCloser
@@ -36,10 +39,15 @@ type Download struct {
 // The API packages call it; it is exported so that the users can construct
 // a download in the fakes of their own tests.
 func NewDownload(response *http.Response) *Download {
+	fileName := fileNameFrom(response.Header.Get("Content-Disposition"))
+	if fileName == "" {
+		fileName = response.Header.Get("X-FileName")
+	}
+
 	return &Download{
 		ContentType:   response.Header.Get("Content-Type"),
 		ContentLength: response.ContentLength,
-		FileName:      fileNameFrom(response.Header.Get("Content-Disposition")),
+		FileName:      fileName,
 		body:          response.Body,
 	}
 }

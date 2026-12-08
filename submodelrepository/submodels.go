@@ -100,7 +100,7 @@ func parseGetAllSubmodels(response *http.Response) (types.IGetSubmodelsResult, e
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetSubmodelsResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetSubmodelsResultFromJsonable)
 }
 
 // PostSubmodel creates a new submodel in the repository, and gives it as
@@ -287,7 +287,7 @@ func parseGetAllSubmodelsReference(response *http.Response) (types.IGetReference
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetReferencesResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetReferencesResultFromJsonable)
 }
 
 // GetAllSubmodelsValueOnlyOptions are the optional parameters of
@@ -377,7 +377,7 @@ func parseGetAllSubmodelsValueOnly(response *http.Response) (types.IGetSubmodels
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetSubmodelsValueResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetSubmodelsValueResultFromJsonable)
 }
 
 // GetAllSubmodelsPathOptions are the optional parameters of
@@ -465,7 +465,7 @@ func parseGetAllSubmodelsPath(response *http.Response) (types.IGetPathItemsResul
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetPathItemsResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetPathItemsResultFromJsonable)
 }
 
 // GetAllSubmodelsRecentChangesOptions are the optional parameters of
@@ -552,5 +552,5 @@ func parseGetAllSubmodelsRecentChanges(
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetAllSubmodelsRecentChangesResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetAllSubmodelsRecentChangesResultFromJsonable)
 }

@@ -34,13 +34,18 @@ const StatusSegment = "/operation-status/"
 // HandleFromLocation takes the handle from the location of an accepted
 // request: the last segment of the path after statusSegment, such as
 // "/operation-status/" or "/bulk/status/", URL-decoded.
+//
+// The location of a ValueOnly invocation may end in /$value, as Part 2 adds
+// it to the endpoints of the ValueOnly invocations; the handle is the segment
+// before it. The handle is the same for the status and the result, so the
+// users get the result with GetOperationAsyncResultValueOnly.
 func HandleFromLocation(location string, statusSegment string) (string, error) {
 	parsed, err := url.Parse(location)
 	if err != nil {
 		return "", fmt.Errorf("expected the location of the status to be a URL: %w", err)
 	}
 
-	path := parsed.EscapedPath()
+	path := strings.TrimSuffix(parsed.EscapedPath(), "/$value")
 	segment := ""
 	if index := strings.LastIndex(path, statusSegment); index >= 0 {
 		segment = path[index+len(statusSegment):]
@@ -66,8 +71,11 @@ func HandleFromLocation(location string, statusSegment string) (string, error) {
 // The handle is not encoded again in base64url, since the client never makes
 // up a handle: it only sends back the handle from the Location of the server,
 // which is already in the form the server expects.
-func EncodeHandleID(handleID string) string {
-	return exchange.EncodeSegment(handleID)
+//
+// A handle of "", "." or ".." gives an error matching
+// client.ErrInvalidArgument (see exchange.PathSegment).
+func EncodeHandleID(handleID string) (string, error) {
+	return exchange.PathSegment("handle", handleID)
 }
 
 // ParseAccepted parses the response which accepts an asynchronous request,

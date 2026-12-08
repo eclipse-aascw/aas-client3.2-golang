@@ -182,6 +182,13 @@ func TestQueryResultsWellFormed(t *testing.T) {
 				"paging_metadata": map[string]any{"resultType": kind.resultType}, "result": []any{kind.item},
 			}, nil, 1},
 			{"an empty result", map[string]any{"paging_metadata": map[string]any{}, "result": []any{}}, nil, 0},
+			// NOTE: Part 2 allows the servers to add properties of their own.
+			{"properties of the server", map[string]any{
+				"paging_metadata": map[string]any{"cursor": "c1", "totalCount": 42, "resultType": kind.resultType},
+				"result":          []any{kind.item},
+				"resultType":      kind.resultType,
+				"total":           1,
+			}, new("c1"), 1},
 			{"no result", map[string]any{"paging_metadata": map[string]any{}}, nil, 0},
 		} {
 			t.Run(kind.name+"/"+aCase.name, func(t *testing.T) {
@@ -222,15 +229,12 @@ func TestQueryResultsMalformed(t *testing.T) {
 			"paging metadata an array": map[string]any{"paging_metadata": []any{}, "result": []any{}},
 			"paging metadata a string": map[string]any{"paging_metadata": "x", "result": []any{}},
 			"cursor a number":          map[string]any{"paging_metadata": map[string]any{"cursor": 1}, "result": []any{}},
-			"unknown property in the paging metadata": map[string]any{"paging_metadata": map[string]any{"total": 1}, "result": []any{}},
-			"result type at the top level":            map[string]any{"paging_metadata": map[string]any{}, "resultType": kind.resultType, "result": []any{}},
-			"unknown property at the top level":       map[string]any{"paging_metadata": map[string]any{}, "result": []any{}, "total": 1},
-			"result an object":                        map[string]any{"paging_metadata": map[string]any{}, "result": map[string]any{}},
-			"result a string":                         map[string]any{"paging_metadata": map[string]any{}, "result": "x"},
-			"result a number":                         map[string]any{"paging_metadata": map[string]any{}, "result": 1},
-			"no paging metadata":                      map[string]any{"result": []any{kind.item}},
-			"another result type":                     map[string]any{"paging_metadata": map[string]any{"resultType": kind.otherType}, "result": []any{}},
-			"a wrong item":                            map[string]any{"paging_metadata": map[string]any{}, "result": []any{kind.item, []any{}}},
+			"result an object":         map[string]any{"paging_metadata": map[string]any{}, "result": map[string]any{}},
+			"result a string":          map[string]any{"paging_metadata": map[string]any{}, "result": "x"},
+			"result a number":          map[string]any{"paging_metadata": map[string]any{}, "result": 1},
+			"no paging metadata":       map[string]any{"result": []any{kind.item}},
+			"another result type":      map[string]any{"paging_metadata": map[string]any{"resultType": kind.otherType}, "result": []any{}},
+			"a wrong item":             map[string]any{"paging_metadata": map[string]any{}, "result": []any{kind.item, []any{}}},
 		} {
 			data, err := json.Marshal(jsonable)
 			if err != nil {

@@ -81,7 +81,8 @@ func CheckSelectsIDs(aQuery types.IQuery, objectsFunction string) error {
 //
 // The OpenAPI adds resultType to the paging metadata of the query results,
 // such as "Submodel" or "Identifier", which aas-core3.2 does not know. The
-// adaptation checks that it equals resultType, if given, and removes it.
+// adaptation checks that it equals resultType, if given, and then drops it
+// with the other properties of the servers (jsonbody.AdaptPage).
 // The OpenAPI requires the paging metadata in all the query results except
 // QueryResultAssetAdministrationShell; if not pagingMetadataRequired and it
 // is missing, the adaptation inserts an empty one, which means "no cursor".
@@ -95,30 +96,19 @@ func PageAdapter(resultType string, pagingMetadataRequired bool) func(jsonable a
 		}
 
 		pagingMetadata, ok := object["paging_metadata"]
-		if !ok {
-			if !pagingMetadataRequired {
-				object["paging_metadata"] = map[string]any{}
+		if !ok && !pagingMetadataRequired {
+			object["paging_metadata"] = map[string]any{}
+		}
+
+		if pagingObject, ok := pagingMetadata.(map[string]any); ok {
+			if got, ok := pagingObject["resultType"]; ok && got != resultType {
+				return fmt.Errorf(
+					"expected the resultType %q in the paging metadata, but got: %v",
+					resultType, got,
+				)
 			}
-			return nil
 		}
 
-		pagingObject, ok := pagingMetadata.(map[string]any)
-		if !ok {
-			return nil
-		}
-
-		got, ok := pagingObject["resultType"]
-		if !ok {
-			return nil
-		}
-		delete(pagingObject, "resultType")
-
-		if got != resultType {
-			return fmt.Errorf(
-				"expected the resultType %q in the paging metadata, but got: %v",
-				resultType, got,
-			)
-		}
-		return nil
+		return jsonbody.AdaptPage(object)
 	}
 }

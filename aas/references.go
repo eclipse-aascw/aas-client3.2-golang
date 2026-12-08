@@ -69,7 +69,7 @@ func parseGetAllSubmodelReferences(response *http.Response) (types.IGetReference
 	if err := exchange.Expect(response, http.StatusOK); err != nil {
 		return nil, err
 	}
-	return jsonbody.Parse(response, jsonization.GetReferencesResultFromJsonable)
+	return jsonbody.ParsePage(response, jsonization.GetReferencesResultFromJsonable)
 }
 
 // PostSubmodelReference adds a submodel reference to the Asset

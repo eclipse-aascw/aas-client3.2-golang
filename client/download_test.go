@@ -33,3 +33,25 @@ func TestDownloadFileName(t *testing.T) {
 		}
 	}
 }
+
+func TestDownloadFileNameFromXFileName(t *testing.T) {
+	// NOTE: Part 2 gives the file name of an AASX package in X-FileName;
+	// Content-Disposition takes precedence.
+	for _, aCase := range []struct {
+		header   http.Header
+		expected string
+	}{
+		{http.Header{"X-Filename": {"package.aasx"}}, "package.aasx"},
+		{http.Header{"Content-Disposition": {"attachment"}, "X-Filename": {"package.aasx"}}, "package.aasx"},
+		{http.Header{"Content-Disposition": {"attachment; filename=a.aasx"}, "X-Filename": {"b.aasx"}}, "a.aasx"},
+	} {
+		download := client.NewDownload(&http.Response{
+			Header:        aCase.header,
+			ContentLength: -1,
+			Body:          io.NopCloser(strings.NewReader("")),
+		})
+		if download.FileName != aCase.expected {
+			t.Fatalf("%v: expected %q, but got %q", aCase.header, aCase.expected, download.FileName)
+		}
+	}
+}

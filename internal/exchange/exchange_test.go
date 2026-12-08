@@ -175,3 +175,14 @@ func TestEncodeID(t *testing.T) {
 		t.Fatalf("unexpected encoding: %q", got)
 	}
 }
+
+func TestPathSegment(t *testing.T) {
+	if got, err := exchange.PathSegment("ID-short path", "motor..speed"); err != nil || got != "motor..speed" {
+		t.Fatalf("unexpected encoding: %q, %v", got, err)
+	}
+	for _, text := range []string{"", ".", ".."} {
+		if _, err := exchange.PathSegment("ID-short path", text); !errors.Is(err, client.ErrInvalidArgument) {
+			t.Fatalf("%q: expected an ErrInvalidArgument, but got %v", text, err)
+		}
+	}
+}

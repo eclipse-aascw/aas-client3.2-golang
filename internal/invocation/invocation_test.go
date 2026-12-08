@@ -37,6 +37,7 @@ func TestHandleFromLocation(t *testing.T) {
 		"http://example.com/submodels/c20x/submodel-elements/op/operation-status/SMREPO-ASYNC-0WWh_q3M": "SMREPO-ASYNC-0WWh_q3M",
 		"/submodel-elements/op/operation-status/h-1?x=1":                                                "h-1",
 		"/submodel-elements/op/operation-status/h%2F1%20x":                                              "h/1 x",
+		"/submodel-elements/op/operation-status/h-1/$value":                                             "h-1",
 	} {
 		got, err := invocation.HandleFromLocation(location, invocation.StatusSegment)
 		if err != nil || got != expected {
@@ -46,11 +47,19 @@ func TestHandleFromLocation(t *testing.T) {
 }
 
 func TestHandleIsEncodedAgainOnlyAsASegment(t *testing.T) {
-	if got := invocation.EncodeHandleID("h/1 x"); got != "h%2F1%20x" {
-		t.Fatalf("unexpected encoding: %q", got)
+	if got, err := invocation.EncodeHandleID("h/1 x"); err != nil || got != "h%2F1%20x" {
+		t.Fatalf("unexpected encoding: %q, %v", got, err)
 	}
-	if got := invocation.EncodeHandleID("aDE"); got != "aDE" {
-		t.Fatalf("unexpected encoding: %q", got)
+	if got, err := invocation.EncodeHandleID("aDE"); err != nil || got != "aDE" {
+		t.Fatalf("unexpected encoding: %q, %v", got, err)
+	}
+}
+
+func TestHandleWhichIsNoSegment(t *testing.T) {
+	for _, handleID := range []string{"", ".", ".."} {
+		if _, err := invocation.EncodeHandleID(handleID); !errors.Is(err, client.ErrInvalidArgument) {
+			t.Fatalf("%q: expected an ErrInvalidArgument, but got %v", handleID, err)
+		}
 	}
 }
 
@@ -59,6 +68,7 @@ func TestLocationWithoutAHandle(t *testing.T) {
 		"/submodel-elements/op",
 		"/submodel-elements/op/operation-status/",
 		"/submodel-elements/op/operation-status/h/more",
+		"/submodel-elements/op/operation-status/$value",
 	} {
 		if _, err := invocation.HandleFromLocation(location, invocation.StatusSegment); err == nil {
 			t.Fatalf("%q: expected an error", location)
