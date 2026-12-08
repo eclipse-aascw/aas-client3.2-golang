@@ -29,6 +29,13 @@
 //     of an entity are JSON objects keyed by the ID-shorts.
 //   - The specific asset IDs of an entity are in their normal serialization.
 //   - Operations and capabilities are not serialized.
+//
+// The specific asset IDs keep the normal form, with name, value and the
+// optional attributes, as the prose of Part 1 says. The OpenAPI of Part 2 and
+// the JSON schema of Part 1 give an object with a single member instead,
+// {"name": "value"}, which drops the other attributes. Eclipse BaSyx Go
+// components v1.1.5 produce and accept only the normal form, so the client
+// keeps it.
 package valueonly
 
 import (

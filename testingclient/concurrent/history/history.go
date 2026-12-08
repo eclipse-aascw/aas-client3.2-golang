@@ -32,7 +32,14 @@
 // The checks assume that only the clients of the history write the tracked
 // resources. A write which changes a resource only in part, such as an added
 // submodel element, makes the resource untracked, since its result depends on
-// the order in which the server applied the concurrent writes.
+// the order in which the server applied the concurrent writes. A write
+// through the shell, such as the AAS Repository API's PutSubmodelByID, also
+// stops checking the reads of the submodel at the same base URL. A resource
+// which is also written in another way (the concurrent packages of the
+// Submodel API or the AAS API at its endpoint, a separate service on the same
+// database, or the synchronization of a registry) must be written through one
+// API only, or its reads may be blamed for writes which the history did not
+// see.
 package history
 
 import (

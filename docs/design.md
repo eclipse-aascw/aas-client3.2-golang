@@ -1053,10 +1053,12 @@ same instances to the same bytes; the shared golden files check this.
 **Specific asset IDs.** Part 1 and Part 2 disagree on the specific asset IDs
 of an entity. The prose of Part 1 keeps them in the ValueOnly serialization as
 they are in the normal one, an array of specific asset IDs with `name`,
-`value` and the optional attributes. The OpenAPI of Part 2, and aas-core, give
-an array of objects with a single key instead, the name mapped to the value
-(`[{"serialNumber": "1234"}]`), which drops the other attributes. The client
-follows the prose of Part 1. The testing client accepts both forms from a
+`value` and the optional attributes. The OpenAPI of Part 2, the JSON schema
+of Part 1 and aas-core give an array of objects with a single key instead,
+the name mapped to the value (`[{"serialNumber": "1234"}]`), which drops the
+other attributes. The client follows the prose of Part 1, as [Eclipse BaSyx
+Go components][basyx-go] v1.1.5 do, which produce and accept only that form.
+The testing client accepts both forms from a
 server: when it compares the values read from a server with those which follow
 from the normal view (package `testingclient/routes`), it compares the
 specific asset IDs by their names and values if the serializations differ
@@ -1754,7 +1756,13 @@ identifier against the writes: not invented, regular and, recorded but not
 enforced by default, atomic. The history is carried by the `*http.Client` of
 the server, so the signatures stay the same as in the client. The packages are
 generated from the testing client by a generator under `internal/`, which
-lists the tracked operations; a unit test checks that they are up to date.
+lists the tracked operations; a unit test checks that they are up to date. A
+write through the shell stops checking the reads of the submodel, which the
+Submodel Repository API serves at the same base URL in an AAS environment. A
+resource which is also written in another way (the concurrent packages of the
+Submodel API or the AAS API at its endpoint, a separate service on the same
+database, or the synchronization of a registry) must be written through one
+API only, or its reads may be blamed for writes which the history did not see.
 
 **Same module.** The testing client needs no dependency the client does not
 have, so it lives in the same module and is released with it. The users who

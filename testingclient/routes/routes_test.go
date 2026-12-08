@@ -256,3 +256,80 @@ func TestToSubmodel(t *testing.T) {
 		t.Fatalf("expected the request to %s, but got %s", want, got)
 	}
 }
+
+// inexact gives a submodel with values which JSON can not carry exactly,
+// next to a string, and a reader which serves its views as a server would,
+// with the inexact values as strings in the Value view.
+func inexact() routes.Reader {
+	typed := func(idShort string, valueType types.DataTypeDefXSD, value string) *types.Property {
+		p := types.NewProperty(valueType)
+		p.SetIDShort(new(idShort))
+		p.SetValue(new(value))
+		return p
+	}
+	s := types.NewSubmodel(submodelID)
+	s.SetIDShort(new("motor"))
+	s.SetSubmodelElements([]types.ISubmodelElement{
+		typed("text", types.DataTypeDefXSDString, "x"),
+		typed("decimal", types.DataTypeDefXSDDecimal, "12345678901234567.89"),
+		typed("unsignedLong", types.DataTypeDefXSDUnsignedLong, "18446744073709551615"),
+		typed("double", types.DataTypeDefXSDDouble, "INF"),
+	})
+	value := func(p types.ISubmodelElement) any {
+		if v, err := valueonly.Serialize(p); err == nil {
+			return v
+		}
+		return *p.(types.IProperty).Value()
+	}
+
+	return func(_ context.Context, view routes.View, idShortPath *string) (any, error) {
+		var instance types.IClass = s
+		if idShortPath != nil {
+			instance = element(s, *idShortPath)
+		}
+		switch view {
+		case routes.Normal:
+			return instance, nil
+		case routes.Metadata:
+			return metadata(instance), nil
+		case routes.Value:
+			if idShortPath != nil {
+				return value(instance.(types.ISubmodelElement)), nil
+			}
+			all := map[string]any{}
+			for _, child := range s.SubmodelElements() {
+				all[*child.IDShort()] = value(child)
+			}
+			return all, nil
+		case routes.Reference:
+			return reference(idShortPath), nil
+		default:
+			if idShortPath != nil {
+				return []string{*idShortPath}, nil
+			}
+			return []string{"text", "decimal", "unsignedLong", "double"}, nil
+		}
+	}
+}
+
+func TestValuesWhichJSONCanNotCarryLeaveTheOtherViewsChecked(t *testing.T) {
+	if got := disagreements(t, routes.Route{Name: "first", Read: inexact()}); len(got) != 0 {
+		t.Fatalf("expected no disagreements, but got: %q", got)
+	}
+
+	got := disagreements(t, routes.Route{
+		Name: "first",
+		Read: breaking(inexact(), routes.Path, "double", func() (any, error) { return []string{"other"}, nil }),
+	})
+	if len(got) != 1 || !strings.Contains(got[0], `"double"`) {
+		t.Fatalf("expected one disagreement in the paths of the double, but got: %q", got)
+	}
+
+	got = disagreements(t, routes.Route{
+		Name: "first",
+		Read: breaking(inexact(), routes.Value, "text", func() (any, error) { return "y", nil }),
+	})
+	if len(got) != 1 || !strings.Contains(got[0], "does not follow from its normal view") {
+		t.Fatalf("expected the value of the string to be checked, but got: %q", got)
+	}
+}

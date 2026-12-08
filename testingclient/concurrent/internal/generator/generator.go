@@ -82,10 +82,11 @@ type resource struct {
 	untrack map[string]string
 	bulk    map[string]bulk
 
-	// unaffected are the prefixes of the paths of the writes which change
-	// another resource than the tracked one, such as a submodel through the
-	// shell.
-	unaffected []string
+	// submodelThroughShell are the prefixes of the paths of the writes which
+	// change a submodel through the shell. The package submodelrepository
+	// tracks the submodel, and serves it at the same base URL in an AAS
+	// environment, so these writes stop checking the reads of the submodel.
+	submodelThroughShell []string
 }
 
 // representation is the representation of a read without options.
@@ -128,7 +129,7 @@ var tracked = map[string]resource{
 			"PutSubmodelByID":         "aasIdentifier",
 			"DeleteSubmodelByID":      "aasIdentifier",
 		},
-		unaffected: []string{"/shells/{aasIdentifier}/submodels/{submodelIdentifier}"},
+		submodelThroughShell: []string{"/shells/{aasIdentifier}/submodels/{submodelIdentifier}"},
 	},
 	"conceptdescriptionrepository": {
 		kind: "concept description",
@@ -515,12 +516,24 @@ func (g *generator) body(
 				"since the bulk operation changes them asynchronously.", c.kind)
 	}
 
+	untrackSubmodel := ""
+	if write && slices.ContainsFunc(c.submodelThroughShell, func(prefix string) bool {
+		return strings.HasPrefix(operationPath, prefix)
+	}) {
+		g.imports["history"] = historyPath
+		untrackSubmodel = "tracking.Untrack(server, " +
+			"history.Key{Kind: \"submodel\", BaseURL: server.BaseURL, ID: submodelIdentifier})"
+	}
+
 	identifier, ok := c.untrack[name]
 	switch {
 	case ok:
 		g.used[name] = true
-	case !write || strings.HasPrefix(operationPath, queryPrefix) ||
-		slices.ContainsFunc(c.unaffected, func(prefix string) bool { return strings.HasPrefix(operationPath, prefix) }):
+	case untrackSubmodel != "":
+		return afterwards(untrackSubmodel),
+			"The concurrent testing client stops checking the reads of the submodel, " +
+				"which the operation changes through the shell."
+	case !write || strings.HasPrefix(operationPath, queryPrefix):
 		return forward, ""
 	case c.untrackAllOthers != "":
 		identifier = c.untrackAllOthers
@@ -528,9 +541,14 @@ func (g *generator) body(
 		g.unclassified = append(g.unclassified, name)
 		return forward, ""
 	}
-	return afterwards(fmt.Sprintf("tracking.Untrack(server, %s)", key(identifier))),
-		fmt.Sprintf("The concurrent testing client stops checking the reads of the %s, "+
-			"since the operation changes it only in part.", c.kind)
+	untrack := fmt.Sprintf("tracking.Untrack(server, %s)", key(identifier))
+	note := fmt.Sprintf("The concurrent testing client stops checking the reads of the %s, "+
+		"since the operation changes it only in part", c.kind)
+	if untrackSubmodel != "" {
+		untrack = untrackSubmodel + "\n" + untrack
+		note += ", and of the submodel, which it changes through the shell"
+	}
+	return afterwards(untrack), note + "."
 }
 
 // testCall gives the entry of the function in the table of the test: its
