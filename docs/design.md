@@ -117,7 +117,10 @@ APIs:
 
 A vendored copy of the pinned OpenAPI files lives in `testdata/openapi/`, the
 same files as in the Python client, so that the conformance checks run
-offline.
+offline. Go has no YAML parser in its standard library, and the client takes
+no dependency for its tests either, so `_dev_scripts/openapi_to_json.py`
+keeps a JSON copy next to every YAML file, which the checks read; CI checks
+that the copies are up to date.
 
 ## Dependencies
 
@@ -190,8 +193,9 @@ together are merged into a single package, as in the Python client:
 | Description API | `description` | 1 |
 
 The helpers which several API packages share live under `internal/`, so they
-are not part of the public API: the JSON bodies of the requests and the
-responses (`internal/jsonbody`), the query parameters (`internal/query`), the
+are not part of the public API: sending a request and mapping the status
+codes and the media types of the response to errors (`internal/exchange`),
+the JSON bodies of the requests and the responses (`internal/jsonbody`), the query parameters (`internal/query`), the
 operations on a submodel shared by the APIs (`internal/submodelops`), the
 renaming of the metadata (`internal/metadata`), the ValueOnly serialization
 (`internal/valueonly`), the invocation of operations (`internal/invocation`),
@@ -382,7 +386,9 @@ func (d *Download) Close() error
 
 `Download` is an `io.ReadCloser`, so it works with `io.Copy`, `io.ReadAll`
 and every other reader in Go. Closing it releases the connection, also when it
-has not been read to the end.
+has not been read to the end. `client.NewDownload` wraps an `*http.Response`
+as a `Download`, so that the users can build downloads in the fakes of their
+own tests.
 
 **The envelope.** The OpenAPI of Part 2 sends the content in a single part
 `file` of `multipart/form-data`, and conveys the file name, "if supplied", in
@@ -580,8 +586,10 @@ spellings in the query (`deep` and `core`, `withBlobValue` and
 The points in time, such as `CreatedFrom` and the `date` of `$history`, are
 passed as `time.Time`. A `time.Time` always has a location, so the client
 needs no check for a missing time zone, as the Python client does. It sends
-the time in RFC 3339 with the fractions of a second (`time.RFC3339Nano`),
-since a version may last less than a second.
+the time as the Python client does (`datetime.isoformat`), so that both
+clients send the same query: the date and time, the fractions of a second in
+microseconds (in nanoseconds if the time has them), since a version may last
+less than a second, and the offset of the location, `+00:00` for UTC.
 
 Query parameters which allow only a single value, such as the deprecated
 `level` of `GetAllSubmodels-Reference` (only `core`), are omitted.
@@ -1191,8 +1199,10 @@ three differences, which the package `asyncbulk` implements:
   Go components][basyx-go] do. Following the redirect would fetch the result,
   and the users could not fetch it afterwards. Hence the client does not
   follow it (see [Redirects](#redirects)), and `BulkGetAsyncStatus` gives an
-  `asyncbulk.BulkStatus`, which tells whether the bulk operation is finished,
-  and gives the status and `Retry-After` while it runs.
+  `*asyncbulk.BulkStatus`, which tells whether the bulk operation is
+  finished (`Finished`), and gives the status and `Retry-After` (as a
+  `*time.Duration`) while it runs. It is a pointer, so that a failed call can
+  not look like a finished one.
 * **A failed bulk operation is an error.** The result has no content if all
   the items were processed (204), and the messages of the failed items with
   400 otherwise, since a bulk operation is atomic. Hence `BulkGetAsyncResult`
@@ -1427,8 +1437,11 @@ Comments](#operations-in-the-doc-comments)), and checks that:
 * the testing client mirrors the client: the same packages, with the same
   functions and signatures.
 
-The API packages are discovered, not listed: they are the packages whose
-exported functions state an operation. The variants of an operation (such as
+The API packages are discovered: they are the packages whose exported
+functions state an operation. A small table assigns each API group of the
+OpenAPI (a tag) to its package, so that the check also reports an operation in
+the wrong package; a new API group needs a new row. The check finds
+aas-core3.2-golang with `go list`, to read the names of its types. The variants of an operation (such as
 `QuerySubmodelIDs` of `QuerySubmodels` and `GetSelfDescriptionProfiles` of
 `GetSelfDescription`) are recognized by the rule of their names: a variant
 extends the name of the function in the singular by a suffix, and lives next
