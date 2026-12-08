@@ -495,6 +495,13 @@ func children(instance types.IClass) (result []types.IClass, ok bool) {
 	}
 }
 
+// Children gives the children in the sense of the modifier Level (see
+// [RespectsLevel]), or nil if the instance has none.
+func Children(instance types.IClass) []types.IClass {
+	result, _ := children(instance)
+	return result
+}
+
 // RespectsLevel checks that the instance is not deeper than the level allows.
 //
 // With core, Part 2 returns "only elements of a requested hierarchy level as

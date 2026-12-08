@@ -17,17 +17,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
-)
 
-// mirrored lists the API packages which the testing client mirrors so far.
-var mirrored = []string{
-	"submodelrepository",
-	"aasrepository",
-	"conceptdescriptionrepository",
-	"aasxfileserver",
-	"serialization",
-	"description",
-}
+	"github.com/eclipse-aascw/aas-client3.2-golang/internal/conformance"
+)
 
 // declarations are the exported functions and the other exported names of
 // a package.
@@ -94,16 +86,27 @@ func repositoryRoot(t *testing.T) string {
 	return filepath.Dir(wd)
 }
 
-// TestEveryFunctionIsMirrored checks that every mirrored package has every
-// exported function of the client with the same signature and doc comment,
-// that every function goes through check.Begin with its own name, and that
-// the exported types and constants are there as well.
+// TestEveryFunctionIsMirrored checks that every API package of the client
+// (as the conformance check discovers them: the packages whose functions
+// state an operation) has a mirror with every exported function of the
+// client with the same signature and doc comment, that every function goes
+// through check.Begin with its own name, and that the exported types and
+// constants are there as well.
 func TestEveryFunctionIsMirrored(t *testing.T) {
 	root := repositoryRoot(t)
-	for _, pkg := range mirrored {
-		t.Run(pkg, func(t *testing.T) {
-			original := parsePackage(t, filepath.Join(root, pkg))
-			mirror := parsePackage(t, filepath.Join(root, "testingclient", pkg))
+	packages, err := conformance.DiscoverPackages(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(packages) == 0 {
+		t.Fatal("expected to discover the API packages of the client, but found none")
+	}
+
+	for _, discovered := range packages {
+		pkg := discovered.Name
+		t.Run(discovered.Dir, func(t *testing.T) {
+			original := parsePackage(t, filepath.Join(root, filepath.FromSlash(discovered.Dir)))
+			mirror := parsePackage(t, filepath.Join(root, "testingclient", filepath.FromSlash(discovered.Dir)))
 
 			if got, want := slices.Sorted(maps.Keys(mirror.functions)),
 				slices.Sorted(maps.Keys(original.functions)); !slices.Equal(got, want) {

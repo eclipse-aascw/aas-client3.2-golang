@@ -181,8 +181,9 @@ func (c *Call) violation(cause error) error {
 //
 // Every 201 must tell the location of the created resource in the header
 // Location, unless [Call.WithoutLocationOn201]: the OpenAPI gives the header
-// to every 201 except those of PutAssetAdministrationShell and
-// PostAllAssetLinksById, and HTTP expects it for a resource with a URL.
+// to every 201 except those of PutAssetAdministrationShell, whose shell is at
+// the URL of the request, and PostAllAssetLinksById, whose links have no URL
+// of their own.
 //
 // If a postcondition fails, a result which is an io.Closer, such as
 // a download, is closed.
