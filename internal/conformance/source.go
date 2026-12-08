@@ -2,6 +2,13 @@
 //
 // SPDX-License-Identifier: MIT
 
+// Package conformance checks the API packages of the client against the
+// vendored OpenAPI of Part 2 and the conventions of docs/design.md (see "Cross-checking against the OpenAPI" there).
+//
+// The static check parses the sources; the dynamic check, in the package
+// dynamic, calls the functions and records their requests. The package also
+// generates the list of the functions for the dynamic check, the functions of
+// the profiles and docs/operations.md (go generate).
 package conformance
 
 import (

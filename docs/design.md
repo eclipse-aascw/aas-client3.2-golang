@@ -164,6 +164,7 @@ github.com/eclipse-aascw/aas-client3.2-golang/
     profiles/                        # Service specification profiles as constants
     testingclient/                   # the testing client (see Testing Client)
     internal/                        # JSON bodies, metadata, value-only, query, invocation, …
+    livetests/                       # the live tests (see Live Tests)
     testdata/                        # golden files and the vendored OpenAPI
     docs/
 ```
@@ -195,12 +196,31 @@ together are merged into a single package, as in the Python client:
 The helpers which several API packages share live under `internal/`, so they
 are not part of the public API: sending a request and mapping the status
 codes and the media types of the response to errors (`internal/exchange`),
-the JSON bodies of the requests and the responses (`internal/jsonbody`), the query parameters (`internal/query`), the
-operations on a submodel shared by the APIs (`internal/submodelops`), the
-renaming of the metadata (`internal/metadata`), the ValueOnly serialization
-(`internal/valueonly`), the invocation of operations (`internal/invocation`),
-the bodies of the bulk operations (`internal/bulk`) and the multipart bodies
-of the uploads (`internal/multipart`).
+the JSON bodies of the requests and the responses (`internal/jsonbody`), the
+query parameters (`internal/query`), the operations on a submodel shared by
+the APIs (`internal/submodelops`), the renaming of the metadata
+(`internal/metadata`), the ValueOnly serialization (`internal/valueonly`),
+the invocation of operations (`internal/invocation`), the bodies of the bulk
+operations (`internal/bulk`), the multipart bodies of the uploads
+(`internal/multipart`), the queries in the AAS Query Language
+(`internal/querylanguage`) and the signed identifiables
+(`internal/signed`).
+
+The rest of `internal/` serves the development: the fake server and the
+golden files of the unit tests (`internal/golden`), the conformance check and
+its generator (`internal/conformance`, see [Cross-checking against the
+OpenAPI](#cross-checking-against-the-openapi)), and the runner of the live
+tests (`internal/livetests/runner`).
+
+The testing client has internal packages of its own: running a call with its
+checks (`testingclient/internal/check`), dropping the connection in the middle
+of a request (`testingclient/internal/interruption`), following the
+asynchronous requests (`testingclient/internal/progress`) and capturing the
+state of a resource (`testingclient/internal/snapshot`), and for its variants,
+checking the effect of a call (`testingclient/sequential/internal/effect`),
+recording the history (`testingclient/concurrent/internal/tracking`) and
+generating the concurrent packages
+(`testingclient/concurrent/internal/generator`).
 
 ## Transport
 
@@ -696,8 +716,8 @@ The line serves four purposes at once:
   OpenAPI](#cross-checking-against-the-openapi)).
 
 Hence the mapping lives in exactly one place, next to the code which
-implements it. The testing client follows the same format, and the same check
-applies to it.
+implements it. The testing client has the same doc comments, which a unit
+test of the testing client checks against those of the client.
 
 ### One Function per Operation
 
@@ -1421,9 +1441,10 @@ mapping coincides with the OpenAPI. Our functions follow strict conventions,
 so we check them in two parts against the vendored OpenAPI in
 `testdata/openapi`. The unit test runs both parts on every commit.
 
-The **static part** parses the sources of the client and of the testing client
-with `go/parser` and `go/ast`, without running them. It reads the operation
-each function implements from its doc comment (see [Operations in the Doc
+The **static part** parses the sources of the API packages of the client with
+`go/parser` and `go/ast`, without running them; it skips `internal/`,
+`testdata/` and `testingclient/`. It reads the operation each function
+implements from its doc comment (see [Operations in the Doc
 Comments](#operations-in-the-doc-comments)), and checks that:
 
 * the operation exists, with the same method and path,
@@ -1433,9 +1454,12 @@ Comments](#operations-in-the-doc-comments)), and checks that:
 * the following parameters are the path parameters, in order, and then the
   payload,
 * the fields of the options type are the query parameters and the fields of a
-  multipart body, and the function takes no options if there are none, and
-* the testing client mirrors the client: the same packages, with the same
-  functions and signatures.
+  multipart body, and the function takes no options if there are none.
+
+A unit test of the testing client (`testingclient/mirror_test.go`) checks that
+it mirrors the client: the same packages, with the same functions,
+signatures and doc comments. It finds the API packages with the same
+discovery as the static part.
 
 The API packages are discovered: they are the packages whose exported
 functions state an operation. A small table assigns each API group of the
@@ -1536,9 +1560,15 @@ The checks need the raw response besides the parsed value. The testing client
 calls the function of the client with a shallow copy of the `*http.Client`
 whose `http.RoundTripper` wraps the users' one and records the exchange: the
 request, the status code, the headers and the body (for the downloads, the
-number of bytes passing through). Hence the testing client uses only the
-exported API of the client, and the build and parse functions stay unexported
-(see [Build, Send, Parse](#build-send-parse)). The Python client, in contrast,
+number of bytes passing through). Hence the testing client calls the
+operations only through the exported functions of the client, and the build
+and parse functions of the API packages stay unexported (see [Build, Send,
+Parse](#build-send-parse)). To check the responses, it reuses some internal
+packages of the module: the URLs and the status codes
+(`internal/exchange`), the JSON bodies (`internal/jsonbody`), the ValueOnly
+serialization (`internal/valueonly`) and the bulk operations
+(`internal/bulk`); the generator of the concurrent testing client reads the
+API packages with `internal/conformance`. The Python client, in contrast,
 shares its private functions with the testing client, which its contracts
 need.
 
@@ -1574,22 +1604,27 @@ lists the tracked operations; a unit test checks that they are up to date.
 **Same module.** The testing client needs no dependency the client does not
 have, so it lives in the same module and is released with it. The users who
 do not import it do not compile it. A change of the client changes the testing
-client in the same pull request, and the conformance check covers both.
+client in the same pull request, and the unit tests check that the testing
+client mirrors the client.
 
 ## Documentation
 
 The reference documentation is the doc comments, rendered on pkg.go.dev.
 Besides it:
 
-* **Examples.** Every API package has `Example…` functions in its tests, such
-  as `ExampleGetSubmodelByID`, which pkg.go.dev shows next to the functions.
-  `go test` compiles them, and runs those with an `// Output:` comment against
-  a fake server, so the examples can not go stale.
-* **Getting started.** The [README](../README.md) and a page in `docs/` walk
-  through the most common tasks: connecting to a server, listing and getting
-  shells and submodels, reading a value, uploading and downloading a file,
-  logging in with OIDC, and starting a local server with the same Docker
-  Compose setup as the live tests.
+* **Examples.** Every API package, `client`, `profiles` and `testingclient`
+  have `Example…` functions in their `example_test.go`, such as
+  `ExampleGetAllAssetAdministrationShells` and `client.ExampleHTTPError`,
+  which pkg.go.dev shows next to the functions. They run against a fake server
+  of `net/http/httptest`, and `go test` checks their `// Output:`, so the
+  examples can not go stale. The example of the README is the `Example` of
+  `submodelrepository`, and a unit test checks that both have the same code.
+* **Getting started.** The [README](../README.md) and
+  [getting-started.md](getting-started.md) walk through the most common
+  tasks: starting a local server with the Docker Compose setup of the live
+  tests, connecting to a server, listing the shells, reading a submodel and a
+  value, downloading a file, handling the errors, and logging in (by
+  reference to [Authentication](#authentication)).
 * **Index of the operations.** `docs/operations.md` lists all the operations
   of the specification, grouped by API, each with its operation ID, method,
   path and the function which implements it. It is generated from the
@@ -1658,7 +1693,9 @@ are set:
   marks are the same as in the Python client.
 * The default configuration covers all the operations, the pagination, the
   content variants, and large file attachments and AASX packages. The
-  getting-started test runs the examples of the README against the servers.
+  getting-started test runs the examples of the README against the servers;
+  the unit tests run the same example against a fake server (see
+  [Documentation](#documentation)).
   A configuration with Keycloak, OIDC and ABAC (obtaining a token with the
   client credentials flow, 403 for missing permissions, expired tokens
   followed by a refresh and a retry) follows together with the Python
@@ -1670,7 +1707,9 @@ The live tests run on a developer's machine whenever deemed necessary.
 
 CI runs the same checks as aas-core3.2-golang: `gofmt`, `go vet`, the unit
 tests on the Go version of `go.mod` and on the latest stable Go, with
-coverage, `govulncheck`, and the REUSE check.
+coverage, `govulncheck`, and the REUSE check. It also runs `golangci-lint`
+with the configuration in `.golangci.yml`: the standard linters, `revive` and
+`unparam`.
 
 ## Releases
 

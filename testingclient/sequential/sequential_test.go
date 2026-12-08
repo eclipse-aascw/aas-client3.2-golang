@@ -293,8 +293,6 @@ func TestPutFileByPath(t *testing.T) {
 
 // region Bulk
 
-const handleID = "some/handle"
-
 func descriptor(idShort string) *types.SubmodelDescriptor {
 	d := types.NewSubmodelDescriptor([]types.IEndpoint{
 		types.NewEndpoint(types.NewProtocolInformation("https://example.com/submodels/dXJuOmV4YW1wbGU6c3VibW9kZWw6MQ"), "SUBMODEL-3.2"),

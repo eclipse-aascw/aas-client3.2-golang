@@ -10,13 +10,11 @@ package livetests
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
 	"sort"
-	"strings"
 	"testing"
 	"time"
 
@@ -63,10 +61,6 @@ func smoSubmodel(submodelIdentifier string, idShort *string, semanticID types.IR
 		smoProperty(new("speed"), "1"), motor, readings,
 	})
 	return submodel
-}
-
-func smoUniqueIDShort() string {
-	return "submodel_" + strings.ReplaceAll(newUUID(), "-", "")
 }
 
 // smoNormalized serializes instance to JSON and back, so that it compares
@@ -218,23 +212,9 @@ func smoSetUpInvocation(t *testing.T) smoInvocation {
 // wait polls the status of the invocation until it is finished.
 func (s smoInvocation) wait(t *testing.T, idShortPath, handleID string) types.IBaseOperationResult {
 	t.Helper()
-	deadline := time.Now().Add(smoInvocationDeadline)
-	for {
-		status, err := submodelrepository.GetOperationAsyncStatus(
-			t.Context(), s.server, s.submodelIdentifier, idShortPath, handleID,
-		)
-		if err != nil {
-			t.Fatalf("Failed to get the status of %s: %v", idShortPath, err)
-		}
-		if state := status.ExecutionState(); state != types.ExecutionStateInitiated &&
-			state != types.ExecutionStateRunning {
-			return status
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("The invocation of %s did not finish in time", idShortPath)
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
+	return waitUntilFinished(t, "The invocation of "+idShortPath, smoInvocationDeadline, func() (types.IBaseOperationResult, error) {
+		return submodelrepository.GetOperationAsyncStatus(t.Context(), s.server, s.submodelIdentifier, idShortPath, handleID)
+	})
 }
 
 func smoOutputValues(t *testing.T, result types.IOperationResult) []string {
@@ -498,38 +478,6 @@ func TestSubmodelInvocation_StatusOfAnUnknownHandle(t *testing.T) {
 
 // History and signed
 
-// smoPayloadOf decodes the payload of jws without verifying the signature.
-func smoPayloadOf(t *testing.T, jws string) any {
-	t.Helper()
-	segments := strings.Split(jws, ".")
-	if len(segments) != 3 {
-		t.Fatalf("Expected a JWS in the compact serialization, got %q", jws)
-	}
-	data, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(segments[1], "="))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var payload any
-	if err := json.Unmarshal(data, &payload); err != nil {
-		t.Fatal(err)
-	}
-	return payload
-}
-
-// smoNowBetweenChanges gives the current time, with a margin to the changes
-// before and after it.
-//
-// NOTE (mristin):
-// We compare the time of the test machine with the times which the server
-// records, so the clocks must agree within the margin. That holds for the
-// servers in Docker on the same machine.
-func smoNowBetweenChanges() time.Time {
-	time.Sleep(500 * time.Millisecond)
-	now := time.Now().UTC()
-	time.Sleep(500 * time.Millisecond)
-	return now
-}
-
 type smoHistory struct {
 	server             client.Server
 	submodelIdentifier string
@@ -598,10 +546,10 @@ func (s smoHistory) assertSpeedAt(t *testing.T, expected string, date *time.Time
 func TestSubmodelHistoryAndSigned_VersionsByDate(t *testing.T) {
 	s := smoSetUpHistory(t)
 	s.post(t, "1")
-	first := smoNowBetweenChanges()
+	first := nowBetweenChanges()
 
 	s.put(t, "2")
-	second := smoNowBetweenChanges()
+	second := nowBetweenChanges()
 
 	s.assertSpeedAt(t, "1", &first)
 	s.assertSpeedAt(t, "2", &second)
@@ -610,7 +558,7 @@ func TestSubmodelHistoryAndSigned_VersionsByDate(t *testing.T) {
 func TestSubmodelHistoryAndSigned_VersionInAnotherTimeZone(t *testing.T) {
 	s := smoSetUpHistory(t)
 	s.post(t, "1")
-	first := smoNowBetweenChanges().In(time.FixedZone("UTC+5", 5*60*60))
+	first := nowBetweenChanges().In(time.FixedZone("UTC+5", 5*60*60))
 
 	s.assertSpeedAt(t, "1", &first)
 }
@@ -645,7 +593,7 @@ func TestSubmodelHistoryAndSigned_Signed(t *testing.T) {
 	// NOTE (mristin):
 	// The testing client already checks the header and the payload; we check
 	// in addition that the payload is exactly the stored submodel.
-	if expected, got := smoNormalized(t, s.submodel("1")), smoPayloadOf(t, jws); !reflect.DeepEqual(expected, got) {
+	if expected, got := smoNormalized(t, s.submodel("1")), payloadOf(t, jws); !reflect.DeepEqual(expected, got) {
 		t.Errorf("Expected the payload %v, got %v", expected, got)
 	}
 }
@@ -665,10 +613,6 @@ const (
 	smoUpdatedLaterAt = "2026-06-01T00:00:00Z"
 )
 
-func smoUTC(year int, month time.Month) *time.Time {
-	return new(time.Date(year, month, 1, 0, 0, 0, 0, time.UTC))
-}
-
 type smoRecentChanges struct {
 	server  client.Server
 	idShort string
@@ -677,7 +621,7 @@ type smoRecentChanges struct {
 func smoSetUpRecentChanges(t *testing.T) smoRecentChanges {
 	t.Helper()
 	sinceVersion(t, 3, 2, "$recent-changes of the submodels")
-	return smoRecentChanges{serverFromEnvironment(t, submodelRepositoryURLVariable), smoUniqueIDShort()}
+	return smoRecentChanges{serverFromEnvironment(t, submodelRepositoryURLVariable), uniqueIDShort("submodel")}
 }
 
 // NOTE (mristin):
@@ -720,19 +664,6 @@ func (s smoRecentChanges) identifiers(t *testing.T, createdFrom, updatedFrom *ti
 	return result
 }
 
-func smoSorted(values ...string) []string {
-	result := append([]string{}, values...)
-	slices.Sort(result)
-	return result
-}
-
-func smoAssertEqual[T any](t *testing.T, expected, got T) {
-	t.Helper()
-	if !reflect.DeepEqual(expected, got) {
-		t.Errorf("Expected %v, got %v", expected, got)
-	}
-}
-
 func TestSubmodelRecentChanges_ChangeGivesTheTimes(t *testing.T) {
 	s := smoSetUpRecentChanges(t)
 	submodelIdentifier := s.post(t, smoUpdatedLaterAt, nil)
@@ -747,7 +678,7 @@ func TestSubmodelRecentChanges_ChangeGivesTheTimes(t *testing.T) {
 		t.Fatalf("Expected a single change, got %d", len(page.Result()))
 	}
 	change := page.Result()[0]
-	smoAssertEqual(t, submodelIdentifier, change.ID())
+	assertEqual(t, submodelIdentifier, change.ID())
 	for _, times := range [][2]string{{smoCreatedAt, change.CreatedAt()}, {smoUpdatedLaterAt, change.UpdatedAt()}} {
 		expected, _ := time.Parse(time.RFC3339Nano, times[0])
 		got, err := time.Parse(time.RFC3339Nano, times[1])
@@ -763,9 +694,9 @@ func TestSubmodelRecentChanges_FilterByDates(t *testing.T) {
 	unchanged := s.post(t, smoCreatedAt, nil)
 	updated := s.post(t, smoUpdatedLaterAt, nil)
 
-	smoAssertEqual(t, smoSorted(unchanged, updated), s.identifiers(t, smoUTC(2000, 1), nil))
-	smoAssertEqual(t, []string{}, s.identifiers(t, smoUTC(2100, 1), nil))
-	smoAssertEqual(t, []string{updated}, s.identifiers(t, nil, smoUTC(2026, 3)))
+	assertEqual(t, sorted(unchanged, updated), s.identifiers(t, utc(2000, 1), nil))
+	assertEqual(t, []string{}, s.identifiers(t, utc(2100, 1), nil))
+	assertEqual(t, []string{updated}, s.identifiers(t, nil, utc(2026, 3)))
 }
 
 func TestSubmodelRecentChanges_CreatedFromOrUpdatedFrom(t *testing.T) {
@@ -775,7 +706,7 @@ func TestSubmodelRecentChanges_CreatedFromOrUpdatedFrom(t *testing.T) {
 
 	// NOTE (mristin):
 	// Nothing was created after 2100, but one was updated after March 2026.
-	smoAssertEqual(t, []string{updated}, s.identifiers(t, smoUTC(2100, 1), smoUTC(2026, 3)))
+	assertEqual(t, []string{updated}, s.identifiers(t, utc(2100, 1), utc(2026, 3)))
 }
 
 func TestSubmodelRecentChanges_FilterBySemanticID(t *testing.T) {
@@ -794,12 +725,12 @@ func TestSubmodelRecentChanges_FilterBySemanticID(t *testing.T) {
 	for _, change := range page.Result() {
 		got = append(got, change.ID())
 	}
-	smoAssertEqual(t, []string{withSemanticID}, got)
+	assertEqual(t, []string{withSemanticID}, got)
 }
 
 func TestSubmodelRecentChanges_Pagination(t *testing.T) {
 	s := smoSetUpRecentChanges(t)
-	submodelIdentifiers := smoSorted(
+	submodelIdentifiers := sorted(
 		s.post(t, smoCreatedAt, nil), s.post(t, smoCreatedAt, nil), s.post(t, smoCreatedAt, nil),
 	)
 
@@ -816,7 +747,7 @@ func TestSubmodelRecentChanges_Pagination(t *testing.T) {
 		}
 		got = append(got, change.ID())
 	}
-	smoAssertEqual(t, submodelIdentifiers, smoSorted(got...))
+	assertEqual(t, submodelIdentifiers, sorted(got...))
 }
 
 // Query
@@ -868,7 +799,7 @@ type smoQuery struct {
 
 func smoSetUpQuery(t *testing.T) smoQuery {
 	t.Helper()
-	return smoQuery{serverFromEnvironment(t, submodelRepositoryURLVariable), smoUniqueIDShort()}
+	return smoQuery{serverFromEnvironment(t, submodelRepositoryURLVariable), uniqueIDShort("submodel")}
 }
 
 func (s smoQuery) postWithElements(t *testing.T) string {
@@ -882,14 +813,14 @@ func (s smoQuery) ids(t *testing.T, condition *types.LogicalExpression) []string
 	if err != nil {
 		t.Fatal(err)
 	}
-	return smoSorted(page.Result()...)
+	return sorted(page.Result()...)
 }
 
 func TestSubmodelQuery_QueryByIDShort(t *testing.T) {
 	s := smoSetUpQuery(t)
 	submodel := smoSubmodel(uniqueIdentifier("sm"), new(s.idShort), nil)
 	smoPost(t, s.server, submodel)
-	smoPost(t, s.server, smoSubmodel(uniqueIdentifier("sm"), new(smoUniqueIDShort()), nil))
+	smoPost(t, s.server, smoSubmodel(uniqueIdentifier("sm"), new(uniqueIDShort("submodel")), nil))
 
 	page, err := submodelrepository.QuerySubmodels(t.Context(), s.server, types.NewQuery(smoIDShortIs(s.idShort)), nil)
 	if err != nil {
@@ -899,7 +830,7 @@ func TestSubmodelQuery_QueryByIDShort(t *testing.T) {
 	for _, aSubmodel := range page.Result() {
 		got = append(got, smoCanonical(t, aSubmodel))
 	}
-	smoAssertEqual(t, []any{smoCanonical(t, submodel)}, got)
+	assertEqual(t, []any{smoCanonical(t, submodel)}, got)
 }
 
 func TestSubmodelQuery_QueryByValue(t *testing.T) {
@@ -910,19 +841,19 @@ func TestSubmodelQuery_QueryByValue(t *testing.T) {
 		return smoAnd(smoIDShortIs(s.idShort), smoEq(smoField("$sme.speed#value"), smoNum(value)))
 	}
 
-	smoAssertEqual(t, []string{submodelIdentifier}, s.ids(t, speedIs(1)))
-	smoAssertEqual(t, []string{}, s.ids(t, speedIs(2)))
+	assertEqual(t, []string{submodelIdentifier}, s.ids(t, speedIs(1)))
+	assertEqual(t, []string{}, s.ids(t, speedIs(2)))
 }
 
 func TestSubmodelQuery_QueryIDs(t *testing.T) {
 	s := smoSetUpQuery(t)
-	submodelIdentifiers := smoSorted(s.postWithElements(t), s.postWithElements(t))
-	smoAssertEqual(t, submodelIdentifiers, s.ids(t, smoIDShortIs(s.idShort)))
+	submodelIdentifiers := sorted(s.postWithElements(t), s.postWithElements(t))
+	assertEqual(t, submodelIdentifiers, s.ids(t, smoIDShortIs(s.idShort)))
 }
 
 func TestSubmodelQuery_Pagination(t *testing.T) {
 	s := smoSetUpQuery(t)
-	submodelIdentifiers := smoSorted(s.postWithElements(t), s.postWithElements(t), s.postWithElements(t))
+	submodelIdentifiers := sorted(s.postWithElements(t), s.postWithElements(t), s.postWithElements(t))
 
 	query := types.NewQuery(smoIDShortIs(s.idShort))
 	var got []string
@@ -936,7 +867,7 @@ func TestSubmodelQuery_Pagination(t *testing.T) {
 		}
 		got = append(got, submodel.ID())
 	}
-	smoAssertEqual(t, submodelIdentifiers, smoSorted(got...))
+	assertEqual(t, submodelIdentifiers, sorted(got...))
 
 	idsQuery := smoIDsQuery(smoIDShortIs(s.idShort))
 	var gotIDs []string
@@ -950,7 +881,7 @@ func TestSubmodelQuery_Pagination(t *testing.T) {
 		}
 		gotIDs = append(gotIDs, identifier)
 	}
-	smoAssertEqual(t, submodelIdentifiers, smoSorted(gotIDs...))
+	assertEqual(t, submodelIdentifiers, sorted(gotIDs...))
 }
 
 func TestSubmodelQuery_Filters(t *testing.T) {
@@ -972,7 +903,7 @@ func TestSubmodelQuery_Filters(t *testing.T) {
 	for _, element := range page.Result()[0].SubmodelElements() {
 		idShorts = append(idShorts, smoDeref(element.IDShort()))
 	}
-	smoAssertEqual(t, []string{"motor", "readings"}, smoSorted(idShorts...))
+	assertEqual(t, []string{"motor", "readings"}, sorted(idShorts...))
 }
 
 func TestSubmodelQuery_QuerySubmodelWithoutElements(t *testing.T) {
@@ -1015,7 +946,7 @@ func smoSetUpOperators(t *testing.T) smoOperators {
 	t.Helper()
 	s := smoOperators{
 		serverFromEnvironment(t, submodelRepositoryURLVariable),
-		smoUniqueIDShort(),
+		uniqueIDShort("submodel"),
 		uniqueIdentifier("semantic"),
 		uniqueIdentifier("sm"),
 	}
@@ -1175,7 +1106,7 @@ type smoFilters struct {
 
 func smoSetUpFilters(t *testing.T) smoFilters {
 	t.Helper()
-	s := smoFilters{serverFromEnvironment(t, submodelRepositoryURLVariable), smoUniqueIDShort()}
+	s := smoFilters{serverFromEnvironment(t, submodelRepositoryURLVariable), uniqueIDShort("submodel")}
 	smoPost(t, s.server, smoSubmodel(uniqueIdentifier("sm"), new(s.idShort), nil))
 	return s
 }
@@ -1235,7 +1166,7 @@ func smoReadings(t *testing.T, submodel types.ISubmodel) []string {
 func TestSubmodelQueryFilters_WholeListIsKeptIfAnItemMatches(t *testing.T) {
 	s := smoSetUpFilters(t)
 	submodel := s.mustFiltered(t, "$sme.readings", smoReadingIs(11))
-	smoAssertEqual(t, []string{"10", "11"}, smoReadings(t, submodel))
+	assertEqual(t, []string{"10", "11"}, smoReadings(t, submodel))
 }
 
 func TestSubmodelQueryFilters_WholeListIsRemovedIfNoItemMatches(t *testing.T) {
@@ -1287,7 +1218,7 @@ func TestSubmodelQueryFilters_ValueOfAProperty(t *testing.T) {
 func TestSubmodelQueryFilters_RowWiseFilterKeepsAllTheItemsIfOneMatches(t *testing.T) {
 	s := smoSetUpFilters(t)
 	submodel := s.mustFiltered(t, "$sme.readings[]", smoReadingIs(11))
-	smoAssertEqual(t, []string{"10", "11"}, smoReadings(t, submodel))
+	assertEqual(t, []string{"10", "11"}, smoReadings(t, submodel))
 }
 
 // NOTE (mristin):
@@ -1295,7 +1226,7 @@ func TestSubmodelQueryFilters_RowWiseFilterKeepsAllTheItemsIfOneMatches(t *testi
 func TestSubmodelQueryFilters_RowWiseFilterRemovesAllTheItemsIfNoneMatches(t *testing.T) {
 	s := smoSetUpFilters(t)
 	submodel := s.mustFiltered(t, "$sme.readings[]", smoReadingIs(12))
-	smoAssertEqual(t, []string{}, smoReadings(t, submodel))
+	assertEqual(t, []string{}, smoReadings(t, submodel))
 }
 
 // NOTE (mristin):

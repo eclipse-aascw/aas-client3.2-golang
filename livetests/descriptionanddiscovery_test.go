@@ -9,7 +9,6 @@ package livetests
 import (
 	"context"
 	"errors"
-	"reflect"
 	"slices"
 	"testing"
 
@@ -116,13 +115,6 @@ func discoveryCollect(t *testing.T, fetch func(cursor *string) (*client.IDsResul
 	return result
 }
 
-func discoveryAssertEqual(t *testing.T, expected, got any) {
-	t.Helper()
-	if !reflect.DeepEqual(expected, got) {
-		t.Fatalf("Expected %v, got %v", expected, got)
-	}
-}
-
 func TestDiscovery_RoundTrip(t *testing.T) {
 	server := serverFromEnvironment(t, discoveryURLVariable)
 	links := []types.ISpecificAssetID{
@@ -135,7 +127,7 @@ func TestDiscovery_RoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	discoveryAssertEqual(t, discoveryPairs(links), discoveryPairs(got))
+	assertEqual(t, discoveryPairs(links), discoveryPairs(got))
 }
 
 func TestDiscovery_PostReplacesTheLinks(t *testing.T) {
@@ -153,7 +145,7 @@ func TestDiscovery_PostReplacesTheLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	discoveryAssertEqual(t, []string{"batch=second"}, discoveryPairs(got))
+	assertEqual(t, []string{"batch=second"}, discoveryPairs(got))
 }
 
 func TestDiscovery_Delete(t *testing.T) {
@@ -186,7 +178,7 @@ func TestDiscovery_LookupMatchesAllTheAssetIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	discoveryAssertEqual(t, []string{both}, page.Result())
+	assertEqual(t, []string{both}, page.Result())
 
 	page, err = discovery.SearchAllAssetAdministrationShellIDsByAssetLink(
 		t.Context(), server,
@@ -199,7 +191,7 @@ func TestDiscovery_LookupMatchesAllTheAssetIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	discoveryAssertEqual(t, []string{both}, page.Result())
+	assertEqual(t, []string{both}, page.Result())
 }
 
 func TestDiscovery_LookupByTheGlobalAssetID(t *testing.T) {
@@ -215,7 +207,7 @@ func TestDiscovery_LookupByTheGlobalAssetID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	discoveryAssertEqual(t, []string{aasIdentifier}, page.Result())
+	assertEqual(t, []string{aasIdentifier}, page.Result())
 }
 
 func TestDiscovery_Pagination(t *testing.T) {
@@ -237,7 +229,7 @@ func TestDiscovery_Pagination(t *testing.T) {
 			},
 		)
 	})
-	discoveryAssertEqual(t, aasIdentifiers, got)
+	assertEqual(t, aasIdentifiers, got)
 
 	got = discoveryCollect(t, func(cursor *string) (*client.IDsResult, error) {
 		return discovery.SearchAllAssetAdministrationShellIDsByAssetLink(
@@ -249,5 +241,5 @@ func TestDiscovery_Pagination(t *testing.T) {
 			},
 		)
 	})
-	discoveryAssertEqual(t, aasIdentifiers, got)
+	assertEqual(t, aasIdentifiers, got)
 }

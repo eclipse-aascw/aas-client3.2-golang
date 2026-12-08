@@ -19,7 +19,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -28,7 +27,6 @@ import (
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
 	"github.com/eclipse-aascw/aas-client3.2-golang/submodel"
 	"github.com/eclipse-aascw/aas-client3.2-golang/submodelrepository"
-	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
 
@@ -50,49 +48,6 @@ func apiSubmodelReference(submodelIdentifier string) types.IReference {
 func apiEndpoint(server client.Server, segment string, identifier string) client.Server {
 	server.BaseURL = strings.TrimRight(server.BaseURL, "/") + "/" + segment + "/" + encodeBase64URL(identifier)
 	return server
-}
-
-func apiJsonable(t *testing.T, instance types.IClass) map[string]any {
-	t.Helper()
-	jsonable, err := jsonization.ToJsonable(instance)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return jsonable
-}
-
-// apiMust gives the value, and fails the test on the error; call it as
-// apiMust(f(...))(t), since Go passes the results of f only as all the
-// arguments.
-func apiMust[T any](value T, err error) func(t *testing.T) T {
-	return func(t *testing.T) T {
-		t.Helper()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return value
-	}
-}
-
-func apiNoError(t *testing.T, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-func apiAssertEqual(t *testing.T, want, got any) {
-	t.Helper()
-	if !reflect.DeepEqual(want, got) {
-		t.Fatalf("Expected %v, got %v", want, got)
-	}
-}
-
-func apiAssertNotFound(t *testing.T, err error) {
-	t.Helper()
-	if !errors.Is(err, client.ErrNotFound) {
-		t.Fatalf("Expected not found, got %v", err)
-	}
 }
 
 // apiCase is the setup of a test: a submodel in the Submodel Repository, and
@@ -125,7 +80,7 @@ func apiSetUp(t *testing.T) *apiCase {
 	instance.SetSubmodelElements([]types.ISubmodelElement{apiIntProperty("speed", "1"), motor, manual})
 	c.submodelInstance = instance
 
-	apiMust(submodelrepository.PostSubmodel(t.Context(), c.submodelRepositoryServer, instance))(t)
+	mustValue(submodelrepository.PostSubmodel(t.Context(), c.submodelRepositoryServer, instance))(t)
 	t.Cleanup(func() {
 		// t.Context() is already canceled when the cleanups run.
 		err := submodelrepository.DeleteSubmodelByID(
@@ -149,42 +104,42 @@ func (c *apiCase) valueOf(t *testing.T, idShortPath string) (types.JsonValue, er
 
 func (c *apiCase) assertValue(t *testing.T, idShortPath string, want float64) {
 	t.Helper()
-	apiAssertEqual(t, want, apiMust(c.valueOf(t, idShortPath))(t))
+	assertEqual(t, want, mustValue(c.valueOf(t, idShortPath))(t))
 }
 
 func TestSubmodelAPI_ReadsGiveTheSameAsTheRepository(t *testing.T) {
 	c := apiSetUp(t)
 	ctx, repository, identifier := t.Context(), c.submodelRepositoryServer, c.submodelIdentifier
 
-	apiAssertEqual(t,
-		apiJsonable(t, apiMust(submodelrepository.GetSubmodelByID(ctx, repository, identifier, nil))(t)),
-		apiJsonable(t, apiMust(submodel.GetSubmodel(ctx, c.submodelServer, nil))(t)),
+	assertEqual(t,
+		toJsonable(t, mustValue(submodelrepository.GetSubmodelByID(ctx, repository, identifier, nil))(t)),
+		toJsonable(t, mustValue(submodel.GetSubmodel(ctx, c.submodelServer, nil))(t)),
 	)
-	apiAssertEqual(t,
-		apiJsonable(t, apiMust(submodelrepository.GetSubmodelByIDMetadata(ctx, repository, identifier))(t)),
-		apiJsonable(t, apiMust(submodel.GetSubmodelMetadata(ctx, c.submodelServer))(t)),
+	assertEqual(t,
+		toJsonable(t, mustValue(submodelrepository.GetSubmodelByIDMetadata(ctx, repository, identifier))(t)),
+		toJsonable(t, mustValue(submodel.GetSubmodelMetadata(ctx, c.submodelServer))(t)),
 	)
-	apiAssertEqual(t,
-		apiMust(submodelrepository.GetSubmodelByIDValueOnly(ctx, repository, identifier, nil))(t),
-		apiMust(submodel.GetSubmodelValueOnly(ctx, c.submodelServer, nil))(t),
+	assertEqual(t,
+		mustValue(submodelrepository.GetSubmodelByIDValueOnly(ctx, repository, identifier, nil))(t),
+		mustValue(submodel.GetSubmodelValueOnly(ctx, c.submodelServer, nil))(t),
 	)
-	apiAssertEqual(t,
-		apiJsonable(t, apiMust(submodelrepository.GetSubmodelByIDReference(ctx, repository, identifier))(t)),
-		apiJsonable(t, apiMust(submodel.GetSubmodelReference(ctx, c.submodelServer))(t)),
+	assertEqual(t,
+		toJsonable(t, mustValue(submodelrepository.GetSubmodelByIDReference(ctx, repository, identifier))(t)),
+		toJsonable(t, mustValue(submodel.GetSubmodelReference(ctx, c.submodelServer))(t)),
 	)
-	apiAssertEqual(t,
-		apiMust(submodelrepository.GetSubmodelByIDPath(ctx, repository, identifier, nil))(t),
-		apiMust(submodel.GetSubmodelPath(ctx, c.submodelServer, nil))(t),
+	assertEqual(t,
+		mustValue(submodelrepository.GetSubmodelByIDPath(ctx, repository, identifier, nil))(t),
+		mustValue(submodel.GetSubmodelPath(ctx, c.submodelServer, nil))(t),
 	)
-	apiAssertEqual(t,
-		apiJsonable(t, apiMust(submodelrepository.GetAllSubmodelElements(ctx, repository, identifier, nil))(t)),
-		apiJsonable(t, apiMust(submodel.GetAllSubmodelElements(ctx, c.submodelServer, nil))(t)),
+	assertEqual(t,
+		toJsonable(t, mustValue(submodelrepository.GetAllSubmodelElements(ctx, repository, identifier, nil))(t)),
+		toJsonable(t, mustValue(submodel.GetAllSubmodelElements(ctx, c.submodelServer, nil))(t)),
 	)
-	apiAssertEqual(t,
-		apiJsonable(t, apiMust(submodelrepository.GetSubmodelElementByPath(
+	assertEqual(t,
+		toJsonable(t, mustValue(submodelrepository.GetSubmodelElementByPath(
 			ctx, repository, identifier, "motor.temperature", nil,
 		))(t)),
-		apiJsonable(t, apiMust(submodel.GetSubmodelElementByPath(
+		toJsonable(t, mustValue(submodel.GetSubmodelElementByPath(
 			ctx, c.submodelServer, "motor.temperature", nil,
 		))(t)),
 	)
@@ -196,21 +151,21 @@ func TestSubmodelAPI_PutReplacesTheSubmodel(t *testing.T) {
 	replacement.SetIDShort(c.submodelInstance.IDShort())
 	replacement.SetSubmodelElements([]types.ISubmodelElement{apiIntProperty("speed", "8")})
 
-	apiNoError(t, submodel.PutSubmodel(t.Context(), c.submodelServer, replacement))
+	must(t, submodel.PutSubmodel(t.Context(), c.submodelServer, replacement))
 
 	c.assertValue(t, "speed", 8)
 	_, err := c.valueOf(t, "motor")
-	apiAssertNotFound(t, err)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestSubmodelAPI_Patches(t *testing.T) {
 	c := apiSetUp(t)
 	patch := types.NewSubmodel(c.submodelIdentifier)
 	patch.SetSubmodelElements([]types.ISubmodelElement{apiIntProperty("speed", "2")})
-	apiNoError(t, submodel.PatchSubmodelValueOnly(t.Context(), c.submodelServer, patch))
+	must(t, submodel.PatchSubmodelValueOnly(t.Context(), c.submodelServer, patch))
 	c.assertValue(t, "speed", 2)
 
-	apiNoError(t, submodel.PatchSubmodelElementByPathValueOnly(
+	must(t, submodel.PatchSubmodelElementByPathValueOnly(
 		t.Context(), c.submodelServer, "speed", apiIntProperty("speed", "3"),
 	))
 	c.assertValue(t, "speed", 3)
@@ -218,8 +173,8 @@ func TestSubmodelAPI_Patches(t *testing.T) {
 	metadata := types.NewSubmodelMetadata(c.submodelIdentifier)
 	metadata.SetIDShort(c.submodelInstance.IDShort())
 	metadata.SetCategory(new("PARAMETER"))
-	apiNoError(t, submodel.PatchSubmodelMetadata(t.Context(), c.submodelServer, metadata))
-	got := apiMust(submodel.GetSubmodelMetadata(t.Context(), c.submodelServer))(t)
+	must(t, submodel.PatchSubmodelMetadata(t.Context(), c.submodelServer, metadata))
+	got := mustValue(submodel.GetSubmodelMetadata(t.Context(), c.submodelServer))(t)
 	if got.Category() == nil || *got.Category() != "PARAMETER" {
 		t.Fatalf("Expected the category PARAMETER, got %v", got.Category())
 	}
@@ -229,40 +184,40 @@ func TestSubmodelAPI_WritesOfTheElements(t *testing.T) {
 	c := apiSetUp(t)
 	ctx := t.Context()
 
-	apiMust(submodel.PostSubmodelElement(ctx, c.submodelServer, apiIntProperty("pressure", "7")))(t)
+	mustValue(submodel.PostSubmodelElement(ctx, c.submodelServer, apiIntProperty("pressure", "7")))(t)
 	c.assertValue(t, "pressure", 7)
 
-	apiMust(submodel.PostSubmodelElementByPath(ctx, c.submodelServer, "motor", apiIntProperty("rpm", "900")))(t)
+	mustValue(submodel.PostSubmodelElementByPath(ctx, c.submodelServer, "motor", apiIntProperty("rpm", "900")))(t)
 	c.assertValue(t, "motor.rpm", 900)
 
-	apiNoError(t, submodel.PutSubmodelElementByPath(ctx, c.submodelServer, "pressure", apiIntProperty("pressure", "8")))
+	must(t, submodel.PutSubmodelElementByPath(ctx, c.submodelServer, "pressure", apiIntProperty("pressure", "8")))
 	c.assertValue(t, "pressure", 8)
 
-	apiNoError(t, submodel.DeleteSubmodelElementByPath(ctx, c.submodelServer, "pressure"))
+	must(t, submodel.DeleteSubmodelElementByPath(ctx, c.submodelServer, "pressure"))
 	_, err := c.valueOf(t, "pressure")
-	apiAssertNotFound(t, err)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestSubmodelAPI_Attachment(t *testing.T) {
 	c := apiSetUp(t)
 	ctx := t.Context()
 
-	apiNoError(t, submodel.PutFileByPath(
+	must(t, submodel.PutFileByPath(
 		ctx, c.submodelServer, "manual", bytes.NewReader([]byte("Read me.")),
 		&submodel.PutFileByPathOptions{FileName: new("manual.txt"), ContentType: new("text/plain")},
 	))
-	download := apiMust(submodel.GetFileByPath(ctx, c.submodelServer, "manual"))(t)
+	download := mustValue(submodel.GetFileByPath(ctx, c.submodelServer, "manual"))(t)
 	content, err := io.ReadAll(download)
 	download.Close()
-	apiNoError(t, err)
-	apiAssertEqual(t, "Read me.", string(content))
+	must(t, err)
+	assertEqual(t, "Read me.", string(content))
 
-	apiNoError(t, submodel.DeleteFileByPath(ctx, c.submodelServer, "manual"))
+	must(t, submodel.DeleteFileByPath(ctx, c.submodelServer, "manual"))
 	download, err = submodel.GetFileByPath(ctx, c.submodelServer, "manual")
 	if err == nil {
 		download.Close()
 	}
-	apiAssertNotFound(t, err)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestSubmodelAPI_EndpointOfAnUnknownSubmodelIsNotFound(t *testing.T) {
@@ -270,7 +225,7 @@ func TestSubmodelAPI_EndpointOfAnUnknownSubmodelIsNotFound(t *testing.T) {
 	unknown := apiEndpoint(c.submodelRepositoryServer, "submodels", uniqueIdentifier("sm"))
 
 	_, err := submodel.GetSubmodel(t.Context(), unknown, nil)
-	apiAssertNotFound(t, err)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 // apiShellCase is the setup of a test of the shell: a shell in the AAS
@@ -292,7 +247,7 @@ func apiShellSetUp(t *testing.T) *apiShellCase {
 	shell.SetSubmodels([]types.IReference{apiSubmodelReference(c.submodelIdentifier)})
 	c.shell = shell
 
-	apiMust(aasrepository.PostAssetAdministrationShell(t.Context(), c.aasRepositoryServer, shell))(t)
+	mustValue(aasrepository.PostAssetAdministrationShell(t.Context(), c.aasRepositoryServer, shell))(t)
 	t.Cleanup(func() {
 		// t.Context() is already canceled when the cleanups run.
 		err := aasrepository.DeleteAssetAdministrationShellByID(
@@ -309,22 +264,22 @@ func apiShellSetUp(t *testing.T) *apiShellCase {
 
 func (c *apiShellCase) submodelReferenceCount(t *testing.T) int {
 	t.Helper()
-	return len(apiMust(aas.GetAllSubmodelReferences(t.Context(), c.aasServer, nil))(t).Result())
+	return len(mustValue(aas.GetAllSubmodelReferences(t.Context(), c.aasServer, nil))(t).Result())
 }
 
 func TestAssetAdministrationShellAPI_TheShell(t *testing.T) {
 	c := apiShellSetUp(t)
 	ctx := t.Context()
 
-	apiAssertEqual(t,
-		apiJsonable(t, c.shell),
-		apiJsonable(t, apiMust(aas.GetAssetAdministrationShell(ctx, c.aasServer))(t)),
+	assertEqual(t,
+		toJsonable(t, c.shell),
+		toJsonable(t, mustValue(aas.GetAssetAdministrationShell(ctx, c.aasServer))(t)),
 	)
-	apiAssertEqual(t,
-		apiJsonable(t, apiMust(aasrepository.GetAssetAdministrationShellByIDReference(
+	assertEqual(t,
+		toJsonable(t, mustValue(aasrepository.GetAssetAdministrationShellByIDReference(
 			ctx, c.aasRepositoryServer, c.aasIdentifier,
 		))(t)),
-		apiJsonable(t, apiMust(aas.GetAssetAdministrationShellReference(ctx, c.aasServer))(t)),
+		toJsonable(t, mustValue(aas.GetAssetAdministrationShellReference(ctx, c.aasServer))(t)),
 	)
 }
 
@@ -334,9 +289,9 @@ func TestAssetAdministrationShellAPI_PutReplacesTheShell(t *testing.T) {
 	changed.SetIDShort(new("changed"))
 	changed.SetSubmodels(c.shell.Submodels())
 
-	apiNoError(t, aas.PutAssetAdministrationShell(t.Context(), c.aasServer, changed))
+	must(t, aas.PutAssetAdministrationShell(t.Context(), c.aasServer, changed))
 
-	got := apiMust(aasrepository.GetAssetAdministrationShellByID(
+	got := mustValue(aasrepository.GetAssetAdministrationShellByID(
 		t.Context(), c.aasRepositoryServer, c.aasIdentifier,
 	))(t)
 	if got.IDShort() == nil || *got.IDShort() != "changed" {
@@ -349,29 +304,29 @@ func TestAssetAdministrationShellAPI_AssetInformation(t *testing.T) {
 	changed := types.NewAssetInformation(types.AssetKindInstance)
 	changed.SetGlobalAssetID(new("urn:example:asset:" + newUUID()))
 
-	apiNoError(t, aas.PutAssetInformation(t.Context(), c.aasServer, changed))
+	must(t, aas.PutAssetInformation(t.Context(), c.aasServer, changed))
 
-	got := apiMust(aas.GetAssetInformation(t.Context(), c.aasServer))(t)
-	apiAssertEqual(t, changed.GlobalAssetID(), got.GlobalAssetID())
+	got := mustValue(aas.GetAssetInformation(t.Context(), c.aasServer))(t)
+	assertEqual(t, changed.GlobalAssetID(), got.GlobalAssetID())
 }
 
 func TestAssetAdministrationShellAPI_SubmodelReferences(t *testing.T) {
 	c := apiShellSetUp(t)
 	ctx := t.Context()
 
-	page := apiMust(aas.GetAllSubmodelReferences(ctx, c.aasServer, nil))(t)
+	page := mustValue(aas.GetAllSubmodelReferences(ctx, c.aasServer, nil))(t)
 	var got []map[string]any
 	for _, reference := range page.Result() {
-		got = append(got, apiJsonable(t, reference))
+		got = append(got, toJsonable(t, reference))
 	}
-	apiAssertEqual(t, []map[string]any{apiJsonable(t, apiSubmodelReference(c.submodelIdentifier))}, got)
+	assertEqual(t, []map[string]any{toJsonable(t, apiSubmodelReference(c.submodelIdentifier))}, got)
 
 	other := uniqueIdentifier("sm")
-	apiMust(aas.PostSubmodelReference(ctx, c.aasServer, apiSubmodelReference(other)))(t)
-	apiAssertEqual(t, 2, c.submodelReferenceCount(t))
+	mustValue(aas.PostSubmodelReference(ctx, c.aasServer, apiSubmodelReference(other)))(t)
+	assertEqual(t, 2, c.submodelReferenceCount(t))
 
-	apiNoError(t, aas.DeleteSubmodelReference(ctx, c.aasServer, other))
-	apiAssertEqual(t, 1, c.submodelReferenceCount(t))
+	must(t, aas.DeleteSubmodelReference(ctx, c.aasServer, other))
+	assertEqual(t, 1, c.submodelReferenceCount(t))
 }
 
 func TestAssetAdministrationShellAPI_Thumbnail(t *testing.T) {
@@ -379,39 +334,39 @@ func TestAssetAdministrationShellAPI_Thumbnail(t *testing.T) {
 	ctx := t.Context()
 	content := []byte("\x89PNG\r\n\x1a\nthumbnail")
 
-	apiNoError(t, aas.PutThumbnail(
+	must(t, aas.PutThumbnail(
 		ctx, c.aasServer, bytes.NewReader(content),
 		&aas.PutThumbnailOptions{FileName: new("thumbnail.png"), ContentType: new("image/png")},
 	))
-	download := apiMust(aas.GetThumbnail(ctx, c.aasServer))(t)
+	download := mustValue(aas.GetThumbnail(ctx, c.aasServer))(t)
 	got, err := io.ReadAll(download)
 	download.Close()
-	apiNoError(t, err)
-	apiAssertEqual(t, content, got)
+	must(t, err)
+	assertEqual(t, content, got)
 
-	apiNoError(t, aas.DeleteThumbnail(ctx, c.aasServer))
+	must(t, aas.DeleteThumbnail(ctx, c.aasServer))
 	download, err = aas.GetThumbnail(ctx, c.aasServer)
 	if err == nil {
 		download.Close()
 	}
-	apiAssertNotFound(t, err)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestAssetAdministrationShellAPI_ReadsOfTheSubmodelGiveTheSameAsTheSubmodelAPI(t *testing.T) {
 	c := apiShellSetUp(t)
 	ctx := t.Context()
 
-	apiAssertEqual(t,
-		apiJsonable(t, apiMust(submodel.GetSubmodel(ctx, c.submodelServer, nil))(t)),
-		apiJsonable(t, apiMust(aas.GetSubmodelByID(ctx, c.aasServer, c.submodelIdentifier, nil))(t)),
+	assertEqual(t,
+		toJsonable(t, mustValue(submodel.GetSubmodel(ctx, c.submodelServer, nil))(t)),
+		toJsonable(t, mustValue(aas.GetSubmodelByID(ctx, c.aasServer, c.submodelIdentifier, nil))(t)),
 	)
-	apiAssertEqual(t,
-		apiMust(submodel.GetSubmodelValueOnly(ctx, c.submodelServer, nil))(t),
-		apiMust(aas.GetSubmodelByIDValueOnly(ctx, c.aasServer, c.submodelIdentifier, nil))(t),
+	assertEqual(t,
+		mustValue(submodel.GetSubmodelValueOnly(ctx, c.submodelServer, nil))(t),
+		mustValue(aas.GetSubmodelByIDValueOnly(ctx, c.aasServer, c.submodelIdentifier, nil))(t),
 	)
-	apiAssertEqual(t,
-		apiJsonable(t, apiMust(submodel.GetAllSubmodelElements(ctx, c.submodelServer, nil))(t)),
-		apiJsonable(t, apiMust(aas.GetAllSubmodelElements(ctx, c.aasServer, c.submodelIdentifier, nil))(t)),
+	assertEqual(t,
+		toJsonable(t, mustValue(submodel.GetAllSubmodelElements(ctx, c.submodelServer, nil))(t)),
+		toJsonable(t, mustValue(aas.GetAllSubmodelElements(ctx, c.aasServer, c.submodelIdentifier, nil))(t)),
 	)
 }
 
@@ -422,20 +377,20 @@ func TestAssetAdministrationShellAPI_WritesOfTheSubmodel(t *testing.T) {
 	replacement := types.NewSubmodel(c.submodelIdentifier)
 	replacement.SetIDShort(c.submodelInstance.IDShort())
 	replacement.SetSubmodelElements([]types.ISubmodelElement{apiIntProperty("speed", "8")})
-	apiNoError(t, aas.PutSubmodelByID(ctx, c.aasServer, c.submodelIdentifier, replacement))
+	must(t, aas.PutSubmodelByID(ctx, c.aasServer, c.submodelIdentifier, replacement))
 	c.assertValue(t, "speed", 8)
 
-	apiNoError(t, aas.PatchSubmodelElementValueByPathValueOnly(
+	must(t, aas.PatchSubmodelElementValueByPathValueOnly(
 		ctx, c.aasServer, c.submodelIdentifier, "speed", apiIntProperty("speed", "9"), nil,
 	))
 	c.assertValue(t, "speed", 9)
 
-	apiMust(aas.PostSubmodelElement(ctx, c.aasServer, c.submodelIdentifier, apiIntProperty("pressure", "7")))(t)
+	mustValue(aas.PostSubmodelElement(ctx, c.aasServer, c.submodelIdentifier, apiIntProperty("pressure", "7")))(t)
 	c.assertValue(t, "pressure", 7)
 
-	apiNoError(t, aas.DeleteSubmodelElementByPath(ctx, c.aasServer, c.submodelIdentifier, "pressure"))
+	must(t, aas.DeleteSubmodelElementByPath(ctx, c.aasServer, c.submodelIdentifier, "pressure"))
 	_, err := c.valueOf(t, "pressure")
-	apiAssertNotFound(t, err)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestAssetAdministrationShellAPI_EndpointOfAnUnknownShellIsNotFound(t *testing.T) {
@@ -443,5 +398,5 @@ func TestAssetAdministrationShellAPI_EndpointOfAnUnknownShellIsNotFound(t *testi
 	unknown := apiEndpoint(c.aasRepositoryServer, "shells", uniqueIdentifier("aas"))
 
 	_, err := aas.GetAssetAdministrationShell(t.Context(), unknown)
-	apiAssertNotFound(t, err)
+	assertIs(t, err, client.ErrNotFound)
 }

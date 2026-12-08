@@ -78,28 +78,13 @@ func seqSubmodel(submodelIdentifier string) *types.Submodel {
 	return submodel
 }
 
-func seqMust(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-// seqAssertIs checks that err is the rejection target, not a violation.
-func seqAssertIs(t testing.TB, err error, target error) {
-	t.Helper()
-	if !errors.Is(err, target) {
-		t.Fatalf("expected an error matching %v, but got: %v", target, err)
-	}
-}
-
 // seqNewSubmodel posts a new submodel to the Submodel Repository, and
 // deletes it at the end of the test.
 func seqNewSubmodel(t *testing.T, server client.Server) *types.Submodel {
 	t.Helper()
 	submodel := seqSubmodel(uniqueIdentifier("submodel"))
 	_, err := submodelrepository.PostSubmodel(t.Context(), server, submodel)
-	seqMust(t, err)
+	must(t, err)
 	t.Cleanup(func() { seqDeleteQuietly(t, server, submodel.ID()) })
 	return submodel
 }
@@ -118,7 +103,7 @@ func seqDeleteQuietly(t testing.TB, server client.Server, submodelIdentifier str
 func seqAssertViewsAgree(t testing.TB, server client.Server, submodelIdentifier string) {
 	t.Helper()
 	disagreements, err := routes.Disagreements(t.Context(), routes.ToSubmodel(server, submodelIdentifier, nil, ""))
-	seqMust(t, err)
+	must(t, err)
 	if len(disagreements) > 0 {
 		t.Fatalf("expected the views to agree, but got:\n%v", disagreements)
 	}
@@ -154,18 +139,18 @@ func TestSequential_SubmodelCreateReplacePatchAndDelete(t *testing.T) {
 
 	replaced := seqSubmodel(submodel.ID())
 	replaced.SetCategory(new("PARAMETER"))
-	seqMust(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodel.ID(), replaced))
+	must(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodel.ID(), replaced))
 	seqAssertViewsAgree(t, server, submodel.ID())
 
-	seqMust(t, submodelrepository.PatchSubmodelByIDMetadata(
+	must(t, submodelrepository.PatchSubmodelByIDMetadata(
 		t.Context(), server, submodel.ID(), seqSubmodelMetadata(submodel.ID(), "CONSTANT")))
 	seqAssertViewsAgree(t, server, submodel.ID())
 
-	seqMust(t, submodelrepository.PatchSubmodelByIDValueOnly(
+	must(t, submodelrepository.PatchSubmodelByIDValueOnly(
 		t.Context(), server, submodel.ID(), seqWithSpeed(submodel.ID(), "2")))
 	seqAssertViewsAgree(t, server, submodel.ID())
 
-	seqMust(t, submodelrepository.DeleteSubmodelByID(t.Context(), server, submodel.ID()))
+	must(t, submodelrepository.DeleteSubmodelByID(t.Context(), server, submodel.ID()))
 }
 
 func TestSequential_SubmodelPutIsIdempotent(t *testing.T) {
@@ -175,7 +160,7 @@ func TestSequential_SubmodelPutIsIdempotent(t *testing.T) {
 	replaced := seqSubmodel(submodel.ID())
 	replaced.SetCategory(new("PARAMETER"))
 	for range 2 {
-		seqMust(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodel.ID(), replaced))
+		must(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodel.ID(), replaced))
 	}
 	seqAssertViewsAgree(t, server, submodel.ID())
 }
@@ -183,23 +168,23 @@ func TestSequential_SubmodelPutIsIdempotent(t *testing.T) {
 func TestSequential_SubmodelPutCreatesAfterDelete(t *testing.T) {
 	server := serverFromEnvironment(t, submodelRepositoryURLVariable)
 	submodel := seqNewSubmodel(t, server)
-	seqMust(t, submodelrepository.DeleteSubmodelByID(t.Context(), server, submodel.ID()))
+	must(t, submodelrepository.DeleteSubmodelByID(t.Context(), server, submodel.ID()))
 
 	// The sequential testing client checks that the server answers with 201
 	// now.
-	seqMust(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodel.ID(), submodel))
+	must(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodel.ID(), submodel))
 	seqAssertViewsAgree(t, server, submodel.ID())
 }
 
 func TestSequential_SubmodelDeleteIsIdempotent(t *testing.T) {
 	server := serverFromEnvironment(t, submodelRepositoryURLVariable)
 	submodel := seqNewSubmodel(t, server)
-	seqMust(t, submodelrepository.DeleteSubmodelByID(t.Context(), server, submodel.ID()))
+	must(t, submodelrepository.DeleteSubmodelByID(t.Context(), server, submodel.ID()))
 
 	// The second deletion finds nothing to delete. The sequential testing
 	// client checks that the rejection has no effect, so the submodel stays
 	// deleted.
-	seqAssertIs(t, submodelrepository.DeleteSubmodelByID(t.Context(), server, submodel.ID()), client.ErrNotFound)
+	assertIs(t, submodelrepository.DeleteSubmodelByID(t.Context(), server, submodel.ID()), client.ErrNotFound)
 }
 
 func TestSequential_SubmodelPostOfAnExistingSubmodelHasNoEffect(t *testing.T) {
@@ -209,7 +194,7 @@ func TestSequential_SubmodelPostOfAnExistingSubmodelHasNoEffect(t *testing.T) {
 	other := seqSubmodel(submodel.ID())
 	other.SetCategory(new("PARAMETER"))
 	_, err := submodelrepository.PostSubmodel(t.Context(), server, other)
-	seqAssertIs(t, err, client.ErrConflict)
+	assertIs(t, err, client.ErrConflict)
 	seqAssertViewsAgree(t, server, submodel.ID())
 }
 
@@ -223,25 +208,25 @@ func TestSequential_ElementAddReplacePatchAndDelete(t *testing.T) {
 	id := submodel.ID()
 
 	_, err := submodelrepository.PostSubmodelElement(t.Context(), server, id, seqProperty(new("torque"), "5"))
-	seqMust(t, err)
+	must(t, err)
 	seqAssertViewsAgree(t, server, id)
 
 	_, err = submodelrepository.PostSubmodelElementByPath(t.Context(), server, id, "limits", seqProperty(new("nominal"), "50"))
-	seqMust(t, err)
+	must(t, err)
 	seqAssertViewsAgree(t, server, id)
 
-	seqMust(t, submodelrepository.PutSubmodelElementByPath(t.Context(), server, id, "speed", seqProperty(new("speed"), "3")))
+	must(t, submodelrepository.PutSubmodelElementByPath(t.Context(), server, id, "speed", seqProperty(new("speed"), "3")))
 	seqAssertViewsAgree(t, server, id)
 
-	seqMust(t, submodelrepository.PatchSubmodelElementByPathValueOnly(
+	must(t, submodelrepository.PatchSubmodelElementByPathValueOnly(
 		t.Context(), server, id, "limits.maximum", seqProperty(new("maximum"), "90")))
 	seqAssertViewsAgree(t, server, id)
 
-	seqMust(t, submodelrepository.PatchSubmodelElementByPathMetadata(
+	must(t, submodelrepository.PatchSubmodelElementByPathMetadata(
 		t.Context(), server, id, "speed", seqPropertyMetadata("PARAMETER")))
 	seqAssertViewsAgree(t, server, id)
 
-	seqMust(t, submodelrepository.DeleteSubmodelElementByPath(t.Context(), server, id, "limits.minimum"))
+	must(t, submodelrepository.DeleteSubmodelElementByPath(t.Context(), server, id, "limits.minimum"))
 	seqAssertViewsAgree(t, server, id)
 }
 
@@ -255,7 +240,7 @@ func TestSequential_ElementAddAnItemToAList(t *testing.T) {
 	submodel := seqNewSubmodel(t, server)
 
 	_, err := submodelrepository.PostSubmodelElementByPath(t.Context(), server, submodel.ID(), "readings", seqProperty(nil, "12"))
-	seqMust(t, err)
+	must(t, err)
 	seqAssertViewsAgree(t, server, submodel.ID())
 }
 
@@ -265,7 +250,7 @@ func TestSequential_ElementPutCreatesAnElement(t *testing.T) {
 
 	// The sequential testing client checks that the server answers with 201,
 	// since the element did not exist.
-	seqMust(t, submodelrepository.PutSubmodelElementByPath(
+	must(t, submodelrepository.PutSubmodelElementByPath(
 		t.Context(), server, submodel.ID(), "limits.nominal", seqProperty(new("nominal"), "50")))
 	seqAssertViewsAgree(t, server, submodel.ID())
 }
@@ -275,7 +260,7 @@ func TestSequential_ElementPutIsIdempotent(t *testing.T) {
 	submodel := seqNewSubmodel(t, server)
 
 	for range 2 {
-		seqMust(t, submodelrepository.PutSubmodelElementByPath(
+		must(t, submodelrepository.PutSubmodelElementByPath(
 			t.Context(), server, submodel.ID(), "speed", seqProperty(new("speed"), "3")))
 	}
 	seqAssertViewsAgree(t, server, submodel.ID())
@@ -284,9 +269,9 @@ func TestSequential_ElementPutIsIdempotent(t *testing.T) {
 func TestSequential_ElementDeleteIsIdempotent(t *testing.T) {
 	server := serverFromEnvironment(t, submodelRepositoryURLVariable)
 	submodel := seqNewSubmodel(t, server)
-	seqMust(t, submodelrepository.DeleteSubmodelElementByPath(t.Context(), server, submodel.ID(), "limits.minimum"))
+	must(t, submodelrepository.DeleteSubmodelElementByPath(t.Context(), server, submodel.ID(), "limits.minimum"))
 
-	seqAssertIs(t, submodelrepository.DeleteSubmodelElementByPath(t.Context(), server, submodel.ID(), "limits.minimum"),
+	assertIs(t, submodelrepository.DeleteSubmodelElementByPath(t.Context(), server, submodel.ID(), "limits.minimum"),
 		client.ErrNotFound)
 	seqAssertViewsAgree(t, server, submodel.ID())
 }
@@ -297,14 +282,14 @@ func TestSequential_ElementRejectedRequestsHaveNoEffect(t *testing.T) {
 
 	// The request with a duplicate ID-short is rejected.
 	_, err := submodelrepository.PostSubmodelElement(t.Context(), server, submodel.ID(), seqProperty(new("speed"), "7"))
-	seqAssertIs(t, err, client.ErrConflict)
+	assertIs(t, err, client.ErrConflict)
 
 	// The request with a missing parent is rejected.
 	_, err = submodelrepository.PostSubmodelElementByPath(t.Context(), server, submodel.ID(), "gearbox", seqProperty(new("ratio"), "3"))
-	seqAssertIs(t, err, client.ErrNotFound)
+	assertIs(t, err, client.ErrNotFound)
 
 	// The patch of a missing element is rejected.
-	seqAssertIs(t, submodelrepository.PatchSubmodelElementByPathValueOnly(
+	assertIs(t, submodelrepository.PatchSubmodelElementByPathValueOnly(
 		t.Context(), server, submodel.ID(), "torque", seqProperty(new("torque"), "1")), client.ErrNotFound)
 
 	seqAssertViewsAgree(t, server, submodel.ID())
@@ -343,29 +328,29 @@ func TestSequential_ShellCreateChangeAndDelete(t *testing.T) {
 	server := serverFromEnvironment(t, aasRepositoryURLVariable)
 	shell := seqShell(uniqueIdentifier("aas"))
 	_, err := aasrepository.PostAssetAdministrationShell(t.Context(), server, shell)
-	seqMust(t, err)
+	must(t, err)
 	t.Cleanup(func() { seqDeleteShellQuietly(t, server, shell.ID()) })
 
 	replaced := seqShell(shell.ID())
 	replaced.SetIDShort(new("replaced"))
-	seqMust(t, aasrepository.PutAssetAdministrationShellByID(t.Context(), server, shell.ID(), replaced))
+	must(t, aasrepository.PutAssetAdministrationShellByID(t.Context(), server, shell.ID(), replaced))
 
 	information := types.NewAssetInformation(types.AssetKindInstance)
 	information.SetGlobalAssetID(new("urn:example:asset:2"))
-	seqMust(t, aasrepository.PutAssetInformation(t.Context(), server, shell.ID(), information))
+	must(t, aasrepository.PutAssetInformation(t.Context(), server, shell.ID(), information))
 
 	submodelIdentifier := uniqueIdentifier("submodel")
 	_, err = aasrepository.PostSubmodelReference(t.Context(), server, shell.ID(), seqSubmodelReference(submodelIdentifier))
-	seqMust(t, err)
-	seqMust(t, aasrepository.DeleteSubmodelReference(t.Context(), server, shell.ID(), submodelIdentifier))
+	must(t, err)
+	must(t, aasrepository.DeleteSubmodelReference(t.Context(), server, shell.ID(), submodelIdentifier))
 
 	// We give the file name, since BaSyx Go rejects the first upload of
 	// a thumbnail without one (see the live tests of the AAS Repository).
-	seqMust(t, aasrepository.PutThumbnail(t.Context(), server, shell.ID(), bytes.NewReader(seqThumbnail),
+	must(t, aasrepository.PutThumbnail(t.Context(), server, shell.ID(), bytes.NewReader(seqThumbnail),
 		&aasrepository.PutThumbnailOptions{FileName: new("thumbnail.png"), ContentType: new("image/png")}))
-	seqMust(t, aasrepository.DeleteThumbnail(t.Context(), server, shell.ID()))
+	must(t, aasrepository.DeleteThumbnail(t.Context(), server, shell.ID()))
 
-	seqMust(t, aasrepository.DeleteAssetAdministrationShellByID(t.Context(), server, shell.ID()))
+	must(t, aasrepository.DeleteAssetAdministrationShellByID(t.Context(), server, shell.ID()))
 }
 
 func TestSequential_ShellPutCreates(t *testing.T) {
@@ -376,7 +361,7 @@ func TestSequential_ShellPutCreates(t *testing.T) {
 	// The sequential testing client checks that the server answers with 201
 	// now, and with 204 the second time.
 	for range 2 {
-		seqMust(t, aasrepository.PutAssetAdministrationShellByID(t.Context(), server, shell.ID(), shell))
+		must(t, aasrepository.PutAssetAdministrationShellByID(t.Context(), server, shell.ID(), shell))
 	}
 }
 
@@ -395,7 +380,7 @@ func seqShellWithSubmodel(t *testing.T) (submodelServer client.Server, aasServer
 	shell := seqShell(uniqueIdentifier("aas"))
 	shell.SetSubmodels([]types.IReference{seqSubmodelReference(submodel.ID())})
 	_, err := aasrepository.PostAssetAdministrationShell(t.Context(), aasServer, shell)
-	seqMust(t, err)
+	must(t, err)
 	t.Cleanup(func() { seqDeleteShellQuietly(t, aasServer, shell.ID()) })
 	return submodelServer, aasServer, shell.ID(), submodel
 }
@@ -412,15 +397,15 @@ func TestSequential_SuperpathReplaceAndPatchTheSubmodel(t *testing.T) {
 
 	replaced := seqSubmodel(id)
 	replaced.SetCategory(new("PARAMETER"))
-	seqMust(t, aasrepository.PutSubmodelByID(t.Context(), aasServer, aasIdentifier, id, replaced))
+	must(t, aasrepository.PutSubmodelByID(t.Context(), aasServer, aasIdentifier, id, replaced))
 
 	patched := seqSubmodel(id)
 	patched.SetCategory(new("VARIABLE"))
-	seqMust(t, aasrepository.PatchSubmodel(t.Context(), aasServer, aasIdentifier, id, patched))
+	must(t, aasrepository.PatchSubmodel(t.Context(), aasServer, aasIdentifier, id, patched))
 
-	seqMust(t, aasrepository.PatchSubmodelByIDMetadata(t.Context(), aasServer, aasIdentifier, id,
+	must(t, aasrepository.PatchSubmodelByIDMetadata(t.Context(), aasServer, aasIdentifier, id,
 		seqSubmodelMetadata(id, "CONSTANT")))
-	seqMust(t, aasrepository.PatchSubmodelByIDValueOnly(t.Context(), aasServer, aasIdentifier, id, seqWithSpeed(id, "2")))
+	must(t, aasrepository.PatchSubmodelByIDValueOnly(t.Context(), aasServer, aasIdentifier, id, seqWithSpeed(id, "2")))
 	seqAssertViewsAgree(t, submodelServer, id)
 }
 
@@ -429,17 +414,17 @@ func TestSequential_SuperpathChangeTheElements(t *testing.T) {
 	ctx, id := t.Context(), submodel.ID()
 
 	_, err := aasrepository.PostSubmodelElement(ctx, aasServer, aasIdentifier, id, seqProperty(new("torque"), "5"))
-	seqMust(t, err)
+	must(t, err)
 	_, err = aasrepository.PostSubmodelElementByPath(ctx, aasServer, aasIdentifier, id, "limits", seqProperty(new("nominal"), "50"))
-	seqMust(t, err)
-	seqMust(t, aasrepository.PutSubmodelElementByPath(ctx, aasServer, aasIdentifier, id, "speed", seqProperty(new("speed"), "3")))
-	seqMust(t, aasrepository.PatchSubmodelElementValueByPath(
+	must(t, err)
+	must(t, aasrepository.PutSubmodelElementByPath(ctx, aasServer, aasIdentifier, id, "speed", seqProperty(new("speed"), "3")))
+	must(t, aasrepository.PatchSubmodelElementValueByPath(
 		ctx, aasServer, aasIdentifier, id, "speed", seqProperty(new("speed"), "4"), nil))
-	seqMust(t, aasrepository.PatchSubmodelElementValueByPathValueOnly(
+	must(t, aasrepository.PatchSubmodelElementValueByPathValueOnly(
 		ctx, aasServer, aasIdentifier, id, "limits.maximum", seqProperty(new("maximum"), "90"), nil))
-	seqMust(t, aasrepository.PatchSubmodelElementValueByPathMetadata(
+	must(t, aasrepository.PatchSubmodelElementValueByPathMetadata(
 		ctx, aasServer, aasIdentifier, id, "speed", seqPropertyMetadata("PARAMETER")))
-	seqMust(t, aasrepository.DeleteSubmodelElementByPath(ctx, aasServer, aasIdentifier, id, "limits.minimum"))
+	must(t, aasrepository.DeleteSubmodelElementByPath(ctx, aasServer, aasIdentifier, id, "limits.minimum"))
 	seqAssertViewsAgree(t, submodelServer, id)
 }
 
@@ -451,11 +436,11 @@ func TestSequential_SuperpathUploadAndDeleteAnAttachment(t *testing.T) {
 	file.SetIDShort(new("manual"))
 	file.SetContentType(new("text/plain"))
 	_, err := aasrepository.PostSubmodelElement(ctx, aasServer, aasIdentifier, id, file)
-	seqMust(t, err)
+	must(t, err)
 
-	seqMust(t, aasrepository.PutFileByPath(ctx, aasServer, aasIdentifier, id, "manual", bytes.NewReader([]byte("Read me.")),
+	must(t, aasrepository.PutFileByPath(ctx, aasServer, aasIdentifier, id, "manual", bytes.NewReader([]byte("Read me.")),
 		&aasrepository.PutFileByPathOptions{FileName: new("manual.txt"), ContentType: new("text/plain")}))
-	seqMust(t, aasrepository.DeleteFileByPath(ctx, aasServer, aasIdentifier, id, "manual"))
+	must(t, aasrepository.DeleteFileByPath(ctx, aasServer, aasIdentifier, id, "manual"))
 	seqAssertViewsAgree(t, submodelServer, id)
 }
 
@@ -464,7 +449,7 @@ func TestSequential_SuperpathDeleteTheSubmodel(t *testing.T) {
 
 	// The sequential testing client checks that the submodel is gone from
 	// the shell.
-	seqMust(t, aasrepository.DeleteSubmodelByID(t.Context(), aasServer, aasIdentifier, submodel.ID()))
+	must(t, aasrepository.DeleteSubmodelByID(t.Context(), aasServer, aasIdentifier, submodel.ID()))
 }
 
 // endregion
@@ -476,17 +461,17 @@ func TestSequential_ConceptDescriptionCreateReplaceAndDelete(t *testing.T) {
 	conceptDescription := types.NewConceptDescription(uniqueIdentifier("cd"))
 	conceptDescription.SetIDShort(new("speed"))
 	_, err := conceptdescriptionrepository.PostConceptDescription(t.Context(), server, conceptDescription)
-	seqMust(t, err)
+	must(t, err)
 
 	replaced := types.NewConceptDescription(conceptDescription.ID())
 	replaced.SetIDShort(new("rotationSpeed"))
-	seqMust(t, conceptdescriptionrepository.PutConceptDescriptionByID(t.Context(), server, replaced.ID(), replaced))
-	seqMust(t, conceptdescriptionrepository.DeleteConceptDescriptionByID(t.Context(), server, replaced.ID()))
+	must(t, conceptdescriptionrepository.PutConceptDescriptionByID(t.Context(), server, replaced.ID(), replaced))
+	must(t, conceptdescriptionrepository.DeleteConceptDescriptionByID(t.Context(), server, replaced.ID()))
 
 	// The sequential testing client checks that the server answers with 201
 	// now.
-	seqMust(t, conceptdescriptionrepository.PutConceptDescriptionByID(t.Context(), server, replaced.ID(), replaced))
-	seqMust(t, conceptdescriptionrepository.DeleteConceptDescriptionByID(t.Context(), server, replaced.ID()))
+	must(t, conceptdescriptionrepository.PutConceptDescriptionByID(t.Context(), server, replaced.ID(), replaced))
+	must(t, conceptdescriptionrepository.DeleteConceptDescriptionByID(t.Context(), server, replaced.ID()))
 }
 
 func TestSequential_ShellDescriptor(t *testing.T) {
@@ -494,35 +479,35 @@ func TestSequential_ShellDescriptor(t *testing.T) {
 	descriptor := types.NewAssetAdministrationShellDescriptor(uniqueIdentifier("aas"))
 	descriptor.SetIDShort(new("machine"))
 	_, err := aasregistry.PostAssetAdministrationShellDescriptor(t.Context(), server, descriptor)
-	seqMust(t, err)
+	must(t, err)
 
 	replaced := types.NewAssetAdministrationShellDescriptor(descriptor.ID())
 	replaced.SetIDShort(new("replaced"))
-	seqMust(t, aasregistry.PutAssetAdministrationShellDescriptorByID(t.Context(), server, descriptor.ID(), replaced))
+	must(t, aasregistry.PutAssetAdministrationShellDescriptorByID(t.Context(), server, descriptor.ID(), replaced))
 
 	submodelDescriptor := submodelDescriptor(uniqueIdentifier("submodel"), nil)
 	_, err = aasregistry.PostSubmodelDescriptorThroughSuperpath(t.Context(), server, descriptor.ID(), submodelDescriptor)
-	seqMust(t, err)
-	seqMust(t, aasregistry.DeleteSubmodelDescriptorByIDThroughSuperpath(
+	must(t, err)
+	must(t, aasregistry.DeleteSubmodelDescriptorByIDThroughSuperpath(
 		t.Context(), server, descriptor.ID(), submodelDescriptor.ID()))
 
-	seqMust(t, aasregistry.DeleteAssetAdministrationShellDescriptorByID(t.Context(), server, descriptor.ID()))
+	must(t, aasregistry.DeleteAssetAdministrationShellDescriptorByID(t.Context(), server, descriptor.ID()))
 }
 
 func TestSequential_SubmodelDescriptor(t *testing.T) {
 	server := serverFromEnvironment(t, submodelRegistryURLVariable)
 	descriptor := submodelDescriptor(uniqueIdentifier("submodel"), nil)
 	_, err := submodelregistry.PostSubmodelDescriptor(t.Context(), server, descriptor)
-	seqMust(t, err)
+	must(t, err)
 
 	replaced := submodelDescriptor(descriptor.ID(), new("replaced"))
-	seqMust(t, submodelregistry.PutSubmodelDescriptorByID(t.Context(), server, descriptor.ID(), replaced))
-	seqMust(t, submodelregistry.DeleteSubmodelDescriptorByID(t.Context(), server, descriptor.ID()))
+	must(t, submodelregistry.PutSubmodelDescriptorByID(t.Context(), server, descriptor.ID(), replaced))
+	must(t, submodelregistry.DeleteSubmodelDescriptorByID(t.Context(), server, descriptor.ID()))
 
 	// The sequential testing client checks that the server answers with 201
 	// now.
-	seqMust(t, submodelregistry.PutSubmodelDescriptorByID(t.Context(), server, descriptor.ID(), replaced))
-	seqMust(t, submodelregistry.DeleteSubmodelDescriptorByID(t.Context(), server, descriptor.ID()))
+	must(t, submodelregistry.PutSubmodelDescriptorByID(t.Context(), server, descriptor.ID(), replaced))
+	must(t, submodelregistry.DeleteSubmodelDescriptorByID(t.Context(), server, descriptor.ID()))
 }
 
 // endregion
@@ -557,19 +542,19 @@ func TestSequential_BulkShellDescriptors(t *testing.T) {
 		})
 	}
 	wait := func(handle types.IOperationHandle, err error) error {
-		seqMust(t, err)
+		must(t, err)
 		return waitForBulkWith(ctx, sequentialBulk, server, handle.HandleID(), 30*time.Second)
 	}
 
-	seqMust(t, wait(aasregistry.BulkPostAssetAdministrationShellDescriptor(ctx, server, seqShellDescriptors("machine", ids[:2]...))))
-	seqMust(t, wait(aasregistry.BulkPutAssetAdministrationShellDescriptorByID(ctx, server, seqShellDescriptors("replaced", ids[:2]...))))
+	must(t, wait(aasregistry.BulkPostAssetAdministrationShellDescriptor(ctx, server, seqShellDescriptors("machine", ids[:2]...))))
+	must(t, wait(aasregistry.BulkPutAssetAdministrationShellDescriptorByID(ctx, server, seqShellDescriptors("replaced", ids[:2]...))))
 
 	// The first descriptor exists, so the whole bulk request fails, and the
 	// sequential testing client checks that neither descriptor changed.
 	conflicting := append(seqShellDescriptors("new", ids[2]), seqShellDescriptors("conflicting", ids[0])...)
-	seqAssertIs(t, wait(aasregistry.BulkPostAssetAdministrationShellDescriptor(ctx, server, conflicting)), client.ErrBadRequest)
+	assertIs(t, wait(aasregistry.BulkPostAssetAdministrationShellDescriptor(ctx, server, conflicting)), client.ErrBadRequest)
 
-	seqMust(t, wait(aasregistry.BulkDeleteAssetAdministrationShellDescriptorByID(ctx, server, ids[:2])))
+	must(t, wait(aasregistry.BulkDeleteAssetAdministrationShellDescriptorByID(ctx, server, ids[:2])))
 }
 
 func TestSequential_BulkSubmodelDescriptors(t *testing.T) {
@@ -585,7 +570,7 @@ func TestSequential_BulkSubmodelDescriptors(t *testing.T) {
 		})
 	}
 	wait := func(handle types.IOperationHandle, err error) error {
-		seqMust(t, err)
+		must(t, err)
 		return waitForBulkWith(ctx, sequentialBulk, server, handle.HandleID(), 30*time.Second)
 	}
 	descriptors := func(idShort *string, identifiers ...string) []types.ISubmodelDescriptor {
@@ -596,13 +581,13 @@ func TestSequential_BulkSubmodelDescriptors(t *testing.T) {
 		return result
 	}
 
-	seqMust(t, wait(submodelregistry.BulkPostSubmodel(ctx, server, descriptors(nil, ids[:2]...))))
-	seqMust(t, wait(submodelregistry.BulkPutSubmodelDescriptorsByID(ctx, server, descriptors(new("replaced"), ids[:2]...))))
+	must(t, wait(submodelregistry.BulkPostSubmodel(ctx, server, descriptors(nil, ids[:2]...))))
+	must(t, wait(submodelregistry.BulkPutSubmodelDescriptorsByID(ctx, server, descriptors(new("replaced"), ids[:2]...))))
 
 	conflicting := append(descriptors(nil, ids[2]), descriptors(new("conflicting"), ids[0])...)
-	seqAssertIs(t, wait(submodelregistry.BulkPostSubmodel(ctx, server, conflicting)), client.ErrBadRequest)
+	assertIs(t, wait(submodelregistry.BulkPostSubmodel(ctx, server, conflicting)), client.ErrBadRequest)
 
-	seqMust(t, wait(submodelregistry.BulkDeleteSubmodelDescriptorsByID(ctx, server, ids[:2])))
+	must(t, wait(submodelregistry.BulkDeleteSubmodelDescriptorsByID(ctx, server, ids[:2])))
 }
 
 // endregion
@@ -613,11 +598,11 @@ func TestSequential_AssetLinkReplaceAndDelete(t *testing.T) {
 
 	_, err := discovery.PostAllAssetLinksByID(t.Context(), server, aasIdentifier,
 		[]types.ISpecificAssetID{types.NewSpecificAssetID("serialNumber", "1234")})
-	seqMust(t, err)
+	must(t, err)
 	_, err = discovery.PostAllAssetLinksByID(t.Context(), server, aasIdentifier,
 		[]types.ISpecificAssetID{types.NewSpecificAssetID("batch", "42")})
-	seqMust(t, err)
-	seqMust(t, discovery.DeleteAllAssetLinksByID(t.Context(), server, aasIdentifier))
+	must(t, err)
+	must(t, discovery.DeleteAllAssetLinksByID(t.Context(), server, aasIdentifier))
 }
 
 // region Interrupted requests
@@ -642,7 +627,7 @@ func seqLargeSubmodel(submodelIdentifier string) *types.Submodel {
 func seqEachFraction(t *testing.T, cut func(t *testing.T, fraction float64) error) {
 	for _, fraction := range seqFractions {
 		t.Run(fmt.Sprint(fraction), func(t *testing.T) {
-			seqMust(t, cut(t, fraction))
+			must(t, cut(t, fraction))
 		})
 	}
 }
@@ -689,9 +674,9 @@ func TestSequential_InterruptedUploadOfAnAttachment(t *testing.T) {
 	file.SetIDShort(new("manual"))
 	file.SetContentType(new("application/pdf"))
 	_, err := submodelrepository.PostSubmodelElement(t.Context(), server, submodel.ID(), file)
-	seqMust(t, err)
+	must(t, err)
 	options := &clientsubmodelrepository.PutFileByPathOptions{FileName: new("manual.pdf"), ContentType: new("application/pdf")}
-	seqMust(t, submodelrepository.PutFileByPath(t.Context(), server, submodel.ID(), "manual",
+	must(t, submodelrepository.PutFileByPath(t.Context(), server, submodel.ID(), "manual",
 		bytes.NewReader([]byte("old content")), options))
 
 	content := make([]byte, 256*4096)
@@ -707,7 +692,7 @@ func TestSequential_InterruptedPutOfAShell(t *testing.T) {
 	server := serverFromEnvironment(t, aasRepositoryURLVariable)
 	aasIdentifier := uniqueIdentifier("aas")
 	_, err := aasrepository.PostAssetAdministrationShell(t.Context(), server, seqShell(aasIdentifier))
-	seqMust(t, err)
+	must(t, err)
 	t.Cleanup(func() { seqDeleteShellQuietly(t, server, aasIdentifier) })
 
 	large := seqShell(aasIdentifier)
@@ -728,9 +713,9 @@ func TestSequential_InterruptedPutOfAPackage(t *testing.T) {
 	aasx := minimalAASX(aasIdentifier)
 	description, err := aasxfileserver.PostAASXPackage(t.Context(), server, bytes.NewReader(aasx),
 		&aasxfileserver.PostAASXPackageOptions{AASIDs: []string{aasIdentifier}, FileName: new("machine.aasx")})
-	seqMust(t, err)
+	must(t, err)
 	t.Cleanup(func() {
-		seqMust(t, aasxfileserver.DeleteAASXByPackageID(context.Background(), server, description.PackageID()))
+		must(t, aasxfileserver.DeleteAASXByPackageID(context.Background(), server, description.PackageID()))
 	})
 
 	larger := append(aasx, make([]byte, 100_000)...)
@@ -750,11 +735,11 @@ func TestSequential_PackageUploadReplaceAndDelete(t *testing.T) {
 
 	description, err := aasxfileserver.PostAASXPackage(t.Context(), server, bytes.NewReader(minimalAASX(aasIdentifier)),
 		&aasxfileserver.PostAASXPackageOptions{AASIDs: []string{aasIdentifier}, FileName: new("machine.aasx")})
-	seqMust(t, err)
-	seqMust(t, aasxfileserver.PutAASXByPackageID(t.Context(), server, description.PackageID(),
+	must(t, err)
+	must(t, aasxfileserver.PutAASXByPackageID(t.Context(), server, description.PackageID(),
 		bytes.NewReader(minimalAASX(aasIdentifier)),
 		&aasxfileserver.PutAASXByPackageIDOptions{AASIDs: []string{aasIdentifier}, FileName: new("machine.aasx")}))
-	seqMust(t, aasxfileserver.DeleteAASXByPackageID(t.Context(), server, description.PackageID()))
+	must(t, aasxfileserver.DeleteAASXByPackageID(t.Context(), server, description.PackageID()))
 }
 
 func TestSequential_PackageAsynchronousUpload(t *testing.T) {
@@ -779,24 +764,15 @@ func TestSequential_PackageAsynchronousUpload(t *testing.T) {
 
 	handle, err := aasxfileserver.PostAsyncAASXPackage(t.Context(), server, bytes.NewReader(minimalAASX(aasIdentifier)),
 		&aasxfileserver.PostAsyncAASXPackageOptions{AASIDs: []string{aasIdentifier}, FileName: new("machine.aasx")})
-	seqMust(t, err)
+	must(t, err)
 
 	// The sequential testing client checks, once the status tells the
 	// outcome, that the server lists a new package with the uploaded content.
-	deadline := time.Now().Add(30 * time.Second)
-	for {
-		status, err := aasxfileserver.GetAASXAsyncStatus(t.Context(), server, handle.HandleID())
-		seqMust(t, err)
-		if state := status.ExecutionState(); state != types.ExecutionStateInitiated && state != types.ExecutionStateRunning {
-			if state != types.ExecutionStateCompleted {
-				t.Fatalf("expected the upload to complete, but got the state %v", state)
-			}
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the upload did not finish")
-		}
-		time.Sleep(100 * time.Millisecond)
+	status := waitUntilFinished(t, "The upload", 30*time.Second, func() (types.IBaseOperationResult, error) {
+		return aasxfileserver.GetAASXAsyncStatus(t.Context(), server, handle.HandleID())
+	})
+	if state := status.ExecutionState(); state != types.ExecutionStateCompleted {
+		t.Fatalf("expected the upload to complete, but got the state %v", state)
 	}
 }
 

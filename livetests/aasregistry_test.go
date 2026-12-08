@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -21,16 +20,8 @@ import (
 	"github.com/eclipse-aascw/aas-client3.2-golang/asyncbulk"
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
 	aascommon "github.com/eclipse-aascw/aas-core3.2-golang/common"
-	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
-
-func aasRegUniqueIDShort() string {
-	// NOTE (mristin):
-	// An ID-short must start with a letter, and contain only letters, digits and
-	// underscores.
-	return "desc_" + strings.ReplaceAll(newUUID(), "-", "")
-}
 
 func aasRegEndpoint(interfacE, href string) types.IEndpoint {
 	protocolInformation := types.NewProtocolInformation(href)
@@ -73,22 +64,11 @@ func aasRegShellDescriptor(
 	return descriptor
 }
 
-// aasRegJsonable gives the JSON-able of that, failing the test if it can not
-// be serialized.
-func aasRegJsonable(t testing.TB, that types.IClass) map[string]any {
-	t.Helper()
-	jsonable, err := jsonization.ToJsonable(that)
-	if err != nil {
-		t.Fatalf("Serializing %v: %v", that, err)
-	}
-	return jsonable
-}
-
 // aasRegAssertSame fails the test if got does not serialize to the same JSON
 // as expected.
 func aasRegAssertSame(t testing.TB, expected, got types.IClass) {
 	t.Helper()
-	if expectedJsonable, gotJsonable := aasRegJsonable(t, expected), aasRegJsonable(t, got); !reflect.DeepEqual(expectedJsonable, gotJsonable) {
+	if expectedJsonable, gotJsonable := toJsonable(t, expected), toJsonable(t, got); !reflect.DeepEqual(expectedJsonable, gotJsonable) {
 		t.Fatalf("Expected %v, got %v", expectedJsonable, gotJsonable)
 	}
 }
@@ -186,7 +166,7 @@ func TestAasRegistryShellDescriptors_Post(t *testing.T) {
 	c := aasRegSetUp(t)
 	aasIdentifier := uniqueIdentifier("aas")
 	c.deleteAfter(aasIdentifier)
-	descriptor := aasRegShellDescriptor(aasIdentifier, aasRegShellDescriptorOptions{idShort: new(aasRegUniqueIDShort())})
+	descriptor := aasRegShellDescriptor(aasIdentifier, aasRegShellDescriptorOptions{idShort: new(uniqueIDShort("desc"))})
 
 	created, err := aasregistry.PostAssetAdministrationShellDescriptor(c.ctx, c.server, descriptor)
 	if err != nil {
@@ -216,7 +196,7 @@ func TestAasRegistryShellDescriptors_RoundTrip(t *testing.T) {
 	c := aasRegSetUp(t)
 	aasIdentifier := uniqueIdentifier("aas")
 	descriptor := aasRegShellDescriptor(aasIdentifier, aasRegShellDescriptorOptions{
-		idShort:          new(aasRegUniqueIDShort()),
+		idShort:          new(uniqueIDShort("desc")),
 		assetType:        new("urn:example:type:1"),
 		specificAssetIDs: []types.ISpecificAssetID{types.NewSpecificAssetID("serialNumber", "1234")},
 	})
@@ -234,7 +214,7 @@ func TestAasRegistryShellDescriptors_PutReplaces(t *testing.T) {
 	aasIdentifier := uniqueIdentifier("aas")
 	c.post(aasRegShellDescriptor(aasIdentifier, aasRegShellDescriptorOptions{}))
 
-	replacement := aasRegShellDescriptor(aasIdentifier, aasRegShellDescriptorOptions{idShort: new(aasRegUniqueIDShort())})
+	replacement := aasRegShellDescriptor(aasIdentifier, aasRegShellDescriptorOptions{idShort: new(uniqueIDShort("desc"))})
 	server, recorder := recordStatuses(c.server)
 	if err := aasregistry.PutAssetAdministrationShellDescriptorByID(c.ctx, server, aasIdentifier, replacement); err != nil {
 		t.Fatal(err)
@@ -532,7 +512,7 @@ func TestAasRegistrySuperpath_OfAnUnknownShell(t *testing.T) {
 func aasRegQuerySetUp(t *testing.T) (*aasRegCase, string, *types.LogicalExpression) {
 	t.Helper()
 	c := aasRegSetUp(t)
-	idShort := aasRegUniqueIDShort()
+	idShort := uniqueIDShort("desc")
 	condition := types.NewLogicalExpressionFromEqualComparison(types.NewEqualComparison(
 		aascommon.Tuple2[*types.Value, *types.Value]{
 			Item1: types.NewValueFromFieldOperand(types.NewFieldOperand("$aasdesc#idShort")),
@@ -552,7 +532,7 @@ func (c *aasRegCase) postWithIDShort(idShort string) types.IAssetAdministrationS
 func TestAasRegistryQuery_QueryByIDShort(t *testing.T) {
 	c, idShort, condition := aasRegQuerySetUp(t)
 	descriptor := c.postWithIDShort(idShort)
-	c.postWithIDShort(aasRegUniqueIDShort())
+	c.postWithIDShort(uniqueIDShort("desc"))
 
 	page, err := aasregistry.QueryAssetAdministrationShellDescriptors(c.ctx, c.server, types.NewQuery(condition), nil)
 	if err != nil {

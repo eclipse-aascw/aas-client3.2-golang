@@ -227,20 +227,6 @@ func (c *concCase) uniqueSubmodelIdentifier(server client.Server) string {
 	return submodelIdentifier
 }
 
-func concMust(t testing.TB, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-func concAssertNotFound(t testing.TB, err error) {
-	t.Helper()
-	if !errors.Is(err, client.ErrNotFound) {
-		t.Fatalf("expected an error matching client.ErrNotFound, but got: %v", err)
-	}
-}
-
 // concReadUntil reads the submodel until done, and gives the versions seen.
 func concReadUntil(
 	ctx context.Context, server client.Server, submodelIdentifier string, done <-chan struct{}, seen *[][]string,
@@ -286,7 +272,7 @@ func TestConcurrent_SingleWriter(t *testing.T) {
 	c := concSetUp(t)
 	server := c.server(submodelRepositoryURLVariable)
 	submodelIdentifier := c.uniqueSubmodelIdentifier(server)
-	concMust(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodelIdentifier, concVersion(submodelIdentifier, 0)))
+	must(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodelIdentifier, concVersion(submodelIdentifier, 0)))
 
 	done := make(chan struct{})
 	reads := make([][][]string, concReaders)
@@ -313,7 +299,7 @@ func TestConcurrent_SeveralWriters(t *testing.T) {
 	c := concSetUp(t)
 	server := c.server(submodelRepositoryURLVariable)
 	submodelIdentifier := c.uniqueSubmodelIdentifier(server)
-	concMust(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodelIdentifier, concVersion(submodelIdentifier, 0)))
+	must(t, submodelrepository.PutSubmodelByID(t.Context(), server, submodelIdentifier, concVersion(submodelIdentifier, 0)))
 
 	done := make(chan struct{})
 	var writers sync.WaitGroup
@@ -347,7 +333,7 @@ func TestConcurrent_SeveralWriters(t *testing.T) {
 	// Once the server is idle, the read checks against the history that the
 	// server kept a write which no other write followed.
 	final, err := submodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil)
-	concMust(t, err)
+	must(t, err)
 	if versions := concVersionsIn(final); len(versions) != 1 {
 		t.Fatalf("Expected a single version in the final submodel, but got %v", versions)
 	}
@@ -359,7 +345,7 @@ func TestConcurrent_NoAddedElementIsLost(t *testing.T) {
 	server := c.server(submodelRepositoryURLVariable)
 	submodelIdentifier := c.uniqueSubmodelIdentifier(server)
 	_, err := submodelrepository.PostSubmodel(t.Context(), server, types.NewSubmodel(submodelIdentifier))
-	concMust(t, err)
+	must(t, err)
 
 	var mu sync.Mutex
 	var acknowledged []string
@@ -386,7 +372,7 @@ func TestConcurrent_NoAddedElementIsLost(t *testing.T) {
 	c.run(tasks...)
 
 	stored, err := clientsubmodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil)
-	concMust(t, err)
+	must(t, err)
 	var storedIDShorts []string
 	for _, element := range stored.SubmodelElements() {
 		storedIDShorts = append(storedIDShorts, *element.IDShort())
@@ -430,7 +416,7 @@ func TestConcurrent_ExactlyOneOfConcurrentCreationsSucceeds(t *testing.T) {
 	}
 
 	stored, err := clientsubmodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil)
-	concMust(t, err)
+	must(t, err)
 	// The creators differ only in the ID-short.
 	if got, want := stored.IDShort(), winners[0].IDShort(); got == nil || *got != *want {
 		t.Fatalf("Expected the server to store the submodel of the creation which succeeded, %s, but got %v", *want, got)
@@ -461,7 +447,7 @@ func TestConcurrent_ShellDescriptors_Register(t *testing.T) {
 	server := c.server(aasRegistryURLVariable)
 	aasIdentifier := c.uniqueShellDescriptorIdentifier(server)
 	_, err := aasregistry.PostAssetAdministrationShellDescriptor(t.Context(), server, concShellDescriptor(aasIdentifier, 0))
-	concMust(t, err)
+	must(t, err)
 
 	c.checkRegister(func(version int) error {
 		return aasregistry.PutAssetAdministrationShellDescriptorByID(
@@ -472,9 +458,9 @@ func TestConcurrent_ShellDescriptors_Register(t *testing.T) {
 		return err
 	})
 
-	concMust(t, aasregistry.DeleteAssetAdministrationShellDescriptorByID(t.Context(), server, aasIdentifier))
+	must(t, aasregistry.DeleteAssetAdministrationShellDescriptorByID(t.Context(), server, aasIdentifier))
 	_, err = aasregistry.GetAssetAdministrationShellDescriptorByID(t.Context(), server, aasIdentifier)
-	concAssertNotFound(t, err)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestConcurrent_ShellDescriptors_SubmodelDescriptorsAndBulkChanges(t *testing.T) {
@@ -482,7 +468,7 @@ func TestConcurrent_ShellDescriptors_SubmodelDescriptorsAndBulkChanges(t *testin
 	server := c.server(aasRegistryURLVariable)
 	aasIdentifier := c.uniqueShellDescriptorIdentifier(server)
 	_, err := aasregistry.PostAssetAdministrationShellDescriptor(t.Context(), server, concShellDescriptor(aasIdentifier, 0))
-	concMust(t, err)
+	must(t, err)
 	bulkIdentifiers := []string{c.uniqueShellDescriptorIdentifier(server), c.uniqueShellDescriptorIdentifier(server)}
 
 	changeTheSubmodelDescriptors := func() error {
@@ -536,13 +522,13 @@ func TestConcurrent_ShellDescriptors_SubmodelDescriptorsAndBulkChanges(t *testin
 	}, changeTheSubmodelDescriptors, changeInBulk)
 
 	final, err := aasregistry.GetAssetAdministrationShellDescriptorByID(t.Context(), server, aasIdentifier)
-	concMust(t, err)
+	must(t, err)
 	if got := final.SubmodelDescriptors(); len(got) != 0 {
 		t.Fatalf("Expected no submodel descriptors, but got %d", len(got))
 	}
 	for _, identifier := range bulkIdentifiers {
 		_, err := aasregistry.GetAssetAdministrationShellDescriptorByID(t.Context(), server, identifier)
-		concAssertNotFound(t, err)
+		assertIs(t, err, client.ErrNotFound)
 	}
 }
 
@@ -564,7 +550,7 @@ func TestConcurrent_SubmodelDescriptors_Register(t *testing.T) {
 	server := c.server(submodelRegistryURLVariable)
 	submodelIdentifier := c.uniqueSubmodelDescriptorIdentifier(server)
 	_, err := submodelregistry.PostSubmodelDescriptor(t.Context(), server, submodelDescriptor(submodelIdentifier, new("version0")))
-	concMust(t, err)
+	must(t, err)
 
 	c.checkRegister(func(version int) error {
 		return submodelregistry.PutSubmodelDescriptorByID(
@@ -575,9 +561,9 @@ func TestConcurrent_SubmodelDescriptors_Register(t *testing.T) {
 		return err
 	})
 
-	concMust(t, submodelregistry.DeleteSubmodelDescriptorByID(t.Context(), server, submodelIdentifier))
+	must(t, submodelregistry.DeleteSubmodelDescriptorByID(t.Context(), server, submodelIdentifier))
 	_, err = submodelregistry.GetSubmodelDescriptorByID(t.Context(), server, submodelIdentifier)
-	concAssertNotFound(t, err)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestConcurrent_SubmodelDescriptors_BulkChanges(t *testing.T) {
@@ -622,7 +608,7 @@ func TestConcurrent_SubmodelDescriptors_BulkChanges(t *testing.T) {
 
 	for _, identifier := range submodelIdentifiers {
 		_, err := submodelregistry.GetSubmodelDescriptorByID(t.Context(), server, identifier)
-		concAssertNotFound(t, err)
+		assertIs(t, err, client.ErrNotFound)
 	}
 }
 
@@ -663,7 +649,7 @@ func TestConcurrent_Shells_Register(t *testing.T) {
 	server := c.server(aasRepositoryURLVariable)
 	aasIdentifier := c.uniqueShellIdentifier(server)
 	_, err := aasrepository.PostAssetAdministrationShell(t.Context(), server, concShell(aasIdentifier, 0))
-	concMust(t, err)
+	must(t, err)
 
 	c.checkRegister(func(version int) error {
 		return aasrepository.PutAssetAdministrationShellByID(t.Context(), server, aasIdentifier, concShell(aasIdentifier, version))
@@ -672,9 +658,9 @@ func TestConcurrent_Shells_Register(t *testing.T) {
 		return err
 	})
 
-	concMust(t, aasrepository.DeleteAssetAdministrationShellByID(t.Context(), server, aasIdentifier))
+	must(t, aasrepository.DeleteAssetAdministrationShellByID(t.Context(), server, aasIdentifier))
 	_, err = aasrepository.GetAssetAdministrationShellByID(t.Context(), server, aasIdentifier)
-	concAssertNotFound(t, err)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestConcurrent_Shells_NoPartialChangeIsLost(t *testing.T) {
@@ -682,7 +668,7 @@ func TestConcurrent_Shells_NoPartialChangeIsLost(t *testing.T) {
 	server := c.server(aasRepositoryURLVariable)
 	aasIdentifier := c.uniqueShellIdentifier(server)
 	_, err := aasrepository.PostAssetAdministrationShell(t.Context(), server, concShell(aasIdentifier, 0))
-	concMust(t, err)
+	must(t, err)
 	kept := []string{uniqueIdentifier("submodel"), uniqueIdentifier("submodel"), uniqueIdentifier("submodel")}
 	removed := uniqueIdentifier("submodel")
 
@@ -724,7 +710,7 @@ func TestConcurrent_Shells_NoPartialChangeIsLost(t *testing.T) {
 	}, changeTheAsset, changeTheReferences)
 
 	final, err := clientaasrepository.GetAssetAdministrationShellByID(t.Context(), server, aasIdentifier)
-	concMust(t, err)
+	must(t, err)
 	if got := final.AssetInformation().GlobalAssetID(); got == nil || *got != "urn:example:asset:3" {
 		t.Errorf("Expected the global asset ID of the last change, but got %v", got)
 	}
@@ -753,17 +739,17 @@ func TestConcurrent_Shells_DeleteASubmodelThroughTheShell(t *testing.T) {
 	// nobody wrote.
 	submodelIdentifier := c.uniqueSubmodelIdentifier(submodelServer)
 	_, err := clientsubmodelrepository.PostSubmodel(t.Context(), submodelServer, types.NewSubmodel(submodelIdentifier))
-	concMust(t, err)
+	must(t, err)
 
 	aasIdentifier := c.uniqueShellIdentifier(server)
 	shell := concShell(aasIdentifier, 0)
 	shell.SetSubmodels([]types.IReference{concSubmodelReference(submodelIdentifier)})
 	_, err = aasrepository.PostAssetAdministrationShell(t.Context(), server, shell)
-	concMust(t, err)
+	must(t, err)
 
-	concMust(t, aasrepository.DeleteSubmodelByID(t.Context(), server, aasIdentifier, submodelIdentifier))
+	must(t, aasrepository.DeleteSubmodelByID(t.Context(), server, aasIdentifier, submodelIdentifier))
 	_, err = clientsubmodelrepository.GetSubmodelByID(t.Context(), submodelServer, submodelIdentifier, nil)
-	concAssertNotFound(t, err)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 func TestConcurrent_ConceptDescriptions_Register(t *testing.T) {
@@ -782,7 +768,7 @@ func TestConcurrent_ConceptDescriptions_Register(t *testing.T) {
 		return result
 	}
 	_, err := conceptdescriptionrepository.PostConceptDescription(t.Context(), server, conceptDescription(0))
-	concMust(t, err)
+	must(t, err)
 
 	c.checkRegister(func(version int) error {
 		return conceptdescriptionrepository.PutConceptDescriptionByID(t.Context(), server, cdIdentifier, conceptDescription(version))
@@ -791,9 +777,9 @@ func TestConcurrent_ConceptDescriptions_Register(t *testing.T) {
 		return err
 	})
 
-	concMust(t, conceptdescriptionrepository.DeleteConceptDescriptionByID(t.Context(), server, cdIdentifier))
+	must(t, conceptdescriptionrepository.DeleteConceptDescriptionByID(t.Context(), server, cdIdentifier))
 	_, err = conceptdescriptionrepository.GetConceptDescriptionByID(t.Context(), server, cdIdentifier)
-	concAssertNotFound(t, err)
+	assertIs(t, err, client.ErrNotFound)
 }
 
 // TestConcurrent_NoChangeOfAnElementIsLost changes disjoint parts of the same
@@ -824,7 +810,7 @@ func TestConcurrent_NoChangeOfAnElementIsLost(t *testing.T) {
 		attachment,
 	})
 	_, err := submodelrepository.PostSubmodel(t.Context(), server, submodel)
-	concMust(t, err)
+	must(t, err)
 	last := concVersions / 3
 
 	repeat := func(change func(version int) error) func() error {
@@ -882,7 +868,7 @@ func TestConcurrent_NoChangeOfAnElementIsLost(t *testing.T) {
 	)
 
 	stored, err := clientsubmodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil)
-	concMust(t, err)
+	must(t, err)
 	byIDShort := map[string]types.ISubmodelElement{}
 	for _, element := range stored.SubmodelElements() {
 		byIDShort[*element.IDShort()] = element
@@ -927,10 +913,10 @@ func TestConcurrent_NoChangeOfAnElementIsLost(t *testing.T) {
 	}
 
 	download, err := clientsubmodelrepository.GetFileByPath(t.Context(), server, submodelIdentifier, "attachment")
-	concMust(t, err)
+	must(t, err)
 	content, err := io.ReadAll(download)
 	_ = download.Close()
-	concMust(t, err)
+	must(t, err)
 	if want := fmt.Sprintf("version %d", last); string(content) != want {
 		t.Errorf("Expected the content %q, but got %q", want, content)
 	}
@@ -947,7 +933,7 @@ func TestConcurrent_ChangesOfTheWholeSubmodel(t *testing.T) {
 		return submodel
 	}
 	_, err := submodelrepository.PostSubmodel(t.Context(), server, whole(0))
-	concMust(t, err)
+	must(t, err)
 
 	change := func() error {
 		if err := submodelrepository.PatchSubmodelByID(t.Context(), server, submodelIdentifier, whole(1)); err != nil {
@@ -970,7 +956,7 @@ func TestConcurrent_ChangesOfTheWholeSubmodel(t *testing.T) {
 	}, change)
 
 	stored, err := clientsubmodelrepository.GetSubmodelByID(t.Context(), server, submodelIdentifier, nil)
-	concMust(t, err)
+	must(t, err)
 	if category := stored.Category(); category == nil || *category != "PARAMETER" {
 		t.Errorf("Expected the category PARAMETER, but got %v", category)
 	}

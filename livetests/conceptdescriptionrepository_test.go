@@ -13,24 +13,13 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
-	"time"
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/client"
 	"github.com/eclipse-aascw/aas-client3.2-golang/conceptdescriptionrepository"
 	aascommon "github.com/eclipse-aascw/aas-core3.2-golang/common"
-	"github.com/eclipse-aascw/aas-core3.2-golang/jsonization"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
-
-// cdRepoUniqueIDShort generates an ID-short which no other test uses.
-func cdRepoUniqueIDShort() string {
-	// NOTE (mristin):
-	// An ID-short must start with a letter, and contain only letters, digits
-	// and underscores.
-	return "cd_" + strings.ReplaceAll(newUUID(), "-", "")
-}
 
 func cdRepoReference(value string) types.IReference {
 	return types.NewReference(
@@ -112,15 +101,6 @@ func cdRepoDeleteAfter(t *testing.T, server client.Server, cdIdentifier string) 
 	})
 }
 
-func cdRepoJsonable(t *testing.T, instance types.IClass) map[string]any {
-	t.Helper()
-	jsonable, err := jsonization.ToJsonable(instance)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return jsonable
-}
-
 func cdRepoIDs(page types.IGetConceptDescriptionsResult) []string {
 	var result []string
 	for _, conceptDescription := range page.Result() {
@@ -129,16 +109,12 @@ func cdRepoIDs(page types.IGetConceptDescriptionsResult) []string {
 	return result
 }
 
-func cdRepoUTC(year int, month time.Month) *time.Time {
-	return new(time.Date(year, month, 1, 0, 0, 0, 0, time.UTC))
-}
-
 func TestConceptDescriptionRepository_RoundTrip(t *testing.T) {
 	server := cdRepoServer(t)
 	cdIdentifier := uniqueIdentifier("cd")
 	conceptDescription := cdRepoConceptDescription(
 		cdIdentifier,
-		new(cdRepoUniqueIDShort()),
+		new(uniqueIDShort("cd")),
 		[]types.IReference{cdRepoReference("0173-1#02-AAO677#002")},
 		cdRepoReference(
 			"https://admin-shell.io/DataSpecificationTemplates/DataSpecificationIec61360/3",
@@ -152,7 +128,7 @@ func TestConceptDescriptionRepository_RoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want, got := cdRepoJsonable(t, conceptDescription), cdRepoJsonable(t, got); !reflect.DeepEqual(want, got) {
+	if want, got := toJsonable(t, conceptDescription), toJsonable(t, got); !reflect.DeepEqual(want, got) {
 		t.Fatalf("Expected %v, got %v", want, got)
 	}
 }
@@ -175,7 +151,7 @@ func TestConceptDescriptionRepository_PutCreatesAndThenUpdates(t *testing.T) {
 		t.Fatalf("Expected 201 on creating, got %d", got)
 	}
 
-	updated := cdRepoConceptDescription(cdIdentifier, new(cdRepoUniqueIDShort()), nil, nil, "")
+	updated := cdRepoConceptDescription(cdIdentifier, new(uniqueIDShort("cd")), nil, nil, "")
 	err = conceptdescriptionrepository.PutConceptDescriptionByID(t.Context(), recording, cdIdentifier, updated)
 	if err != nil {
 		t.Fatal(err)
@@ -250,7 +226,7 @@ func TestConceptDescriptionRepository_MissingIsNotFoundWithAResult(t *testing.T)
 
 func TestConceptDescriptionRepository_PaginationWithIDShort(t *testing.T) {
 	server := cdRepoServer(t)
-	idShort := cdRepoUniqueIDShort()
+	idShort := uniqueIDShort("cd")
 	var cdIdentifiers []string
 	for range 3 {
 		cdIdentifier := uniqueIdentifier("cd")
@@ -327,7 +303,7 @@ func TestConceptDescriptionRepository_FilterByDataSpecificationRef(t *testing.T)
 
 func TestConceptDescriptionRepository_FiltersAreCombinedWithAnd(t *testing.T) {
 	server := cdRepoServer(t)
-	idShort := cdRepoUniqueIDShort()
+	idShort := uniqueIDShort("cd")
 	isCaseOf := cdRepoReference("urn:example:case:" + newUUID())
 	both := uniqueIdentifier("cd")
 	cdRepoPost(t, server, cdRepoConceptDescription(both, &idShort, []types.IReference{isCaseOf}, nil, ""))
@@ -359,14 +335,14 @@ func TestConceptDescriptionRepository_FilterByCreatedFrom(t *testing.T) {
 	// the dates far in the past and in the future give the same results whether
 	// the server filters by the administrative information or by the time when
 	// it stored the concept description.
-	idShort := cdRepoUniqueIDShort()
+	idShort := uniqueIDShort("cd")
 	cdIdentifier := uniqueIdentifier("cd")
 	cdRepoPost(t, server, cdRepoConceptDescription(cdIdentifier, &idShort, nil, nil, "2026-01-01T00:00:00Z"))
 
 	past, err := conceptdescriptionrepository.GetAllConceptDescriptions(
 		t.Context(), server,
 		&conceptdescriptionrepository.GetAllConceptDescriptionsOptions{
-			IDShort: &idShort, CreatedFrom: cdRepoUTC(2000, 1),
+			IDShort: &idShort, CreatedFrom: utc(2000, 1),
 		},
 	)
 	if err != nil {
@@ -379,7 +355,7 @@ func TestConceptDescriptionRepository_FilterByCreatedFrom(t *testing.T) {
 	future, err := conceptdescriptionrepository.GetAllConceptDescriptions(
 		t.Context(), server,
 		&conceptdescriptionrepository.GetAllConceptDescriptionsOptions{
-			IDShort: &idShort, CreatedFrom: cdRepoUTC(2100, 1),
+			IDShort: &idShort, CreatedFrom: utc(2100, 1),
 		},
 	)
 	if err != nil {
@@ -472,12 +448,12 @@ func TestConceptDescriptionRecentChanges_FilterByDates(t *testing.T) {
 		options options
 		want    []string
 	}{
-		{"created from 2000", options{CreatedFrom: cdRepoUTC(2000, 1)}, all},
-		{"created from 2100", options{CreatedFrom: cdRepoUTC(2100, 1)}, []string{}},
-		{"updated from 2026-03", options{UpdatedFrom: cdRepoUTC(2026, 3)}, []string{updated}},
+		{"created from 2000", options{CreatedFrom: utc(2000, 1)}, all},
+		{"created from 2100", options{CreatedFrom: utc(2100, 1)}, []string{}},
+		{"updated from 2026-03", options{UpdatedFrom: utc(2026, 3)}, []string{updated}},
 		{
 			"created from 2100 or updated from 2026-03",
-			options{CreatedFrom: cdRepoUTC(2100, 1), UpdatedFrom: cdRepoUTC(2026, 3)},
+			options{CreatedFrom: utc(2100, 1), UpdatedFrom: utc(2026, 3)},
 			[]string{updated},
 		},
 	} {
@@ -497,7 +473,7 @@ func TestConceptDescriptionRecentChanges_Pagination(t *testing.T) {
 
 	got := cdRepoChangedIDs(t, server, ours,
 		conceptdescriptionrepository.GetAllConceptDescriptionsRecentChangesOptions{
-			CreatedFrom: cdRepoUTC(2000, 1), Limit: new(1),
+			CreatedFrom: utc(2000, 1), Limit: new(1),
 		},
 	)
 	if !slices.Equal(cdIdentifiers, got) {
@@ -510,7 +486,7 @@ func TestConceptDescriptionRecentChanges_Pagination(t *testing.T) {
 func cdRepoQueryCase(t *testing.T) (client.Server, string, *types.LogicalExpression) {
 	t.Helper()
 	server := cdRepoServer(t)
-	idShort := cdRepoUniqueIDShort()
+	idShort := uniqueIDShort("cd")
 	condition := types.NewLogicalExpressionFromEqualComparison(types.NewEqualComparison(
 		aascommon.Tuple2[*types.Value, *types.Value]{
 			Item1: types.NewValueFromFieldOperand(types.NewFieldOperand("$cd#idShort")),
@@ -536,7 +512,7 @@ func cdRepoIDsQuery(condition *types.LogicalExpression) *types.Query {
 func TestConceptDescriptionQuery_QueryByIDShort(t *testing.T) {
 	server, idShort, condition := cdRepoQueryCase(t)
 	conceptDescription := cdRepoPostMatching(t, server, idShort)
-	cdRepoPostMatching(t, server, cdRepoUniqueIDShort())
+	cdRepoPostMatching(t, server, uniqueIDShort("cd"))
 
 	page, err := conceptdescriptionrepository.QueryConceptDescriptions(
 		t.Context(), server, types.NewQuery(condition), nil,
@@ -544,10 +520,10 @@ func TestConceptDescriptionQuery_QueryByIDShort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []map[string]any{cdRepoJsonable(t, conceptDescription)}
+	want := []map[string]any{toJsonable(t, conceptDescription)}
 	var got []map[string]any
 	for _, aConceptDescription := range page.Result() {
-		got = append(got, cdRepoJsonable(t, aConceptDescription))
+		got = append(got, toJsonable(t, aConceptDescription))
 	}
 	if !reflect.DeepEqual(want, got) {
 		t.Fatalf("Expected %v, got %v", want, got)

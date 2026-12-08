@@ -67,7 +67,7 @@ services:
   aas_repository:
     image: eclipsebasyx/aasrepository-go:1.1.5@sha256:f7ee733f7a0b02c7a488d5b24e47b2eb6cf524706f0b2616179d5d59c30ae9f4
     ports:
-      - "${AAS_REPOSITORY_PORT:-5004}:5004"
+      - "127.0.0.1:${AAS_REPOSITORY_PORT:-5004}:5004"
     environment:
       - SERVER_PORT=5004
       - POSTGRES_HOST=db
@@ -100,7 +100,7 @@ services:
   submodel_repository:
     image: eclipsebasyx/submodelrepository-go:1.1.5@sha256:555974417db36736cd40b5095758e1e42cd5cf549df41185d2887ef32319d702
     ports:
-      - "${SUBMODEL_REPOSITORY_PORT:-5005}:5004"
+      - "127.0.0.1:${SUBMODEL_REPOSITORY_PORT:-5005}:5004"
     environment:
       - SERVER_PORT=5004
       - POSTGRES_HOST=db
@@ -136,7 +136,7 @@ services:
   concept_description_repository:
     image: eclipsebasyx/conceptdescriptionrepository-go:1.1.5@sha256:1e10708e4c2c48a75867efc8ef9a4e30824399cf173a37e6ce787840affd197f
     ports:
-      - "${CONCEPT_DESCRIPTION_REPOSITORY_PORT:-5006}:5004"
+      - "127.0.0.1:${CONCEPT_DESCRIPTION_REPOSITORY_PORT:-5006}:5004"
     environment:
       - SERVER_PORT=5004
       - POSTGRES_HOST=db
@@ -156,7 +156,7 @@ services:
   aas_registry:
     image: eclipsebasyx/aasregistry-go:1.1.5@sha256:1e027f994025744a408dae90fb68fa4889194090ba1609cf8474845c562c650d
     ports:
-      - "${AAS_REGISTRY_PORT:-5007}:5004"
+      - "127.0.0.1:${AAS_REGISTRY_PORT:-5007}:5004"
     environment:
       - SERVER_PORT=5004
       - POSTGRES_HOST=db
@@ -176,7 +176,7 @@ services:
   submodel_registry:
     image: eclipsebasyx/submodelregistry-go:1.1.5@sha256:94c1f3ec0b8bcf5cde4eb34ac74ad8a24cd5d7db155e5a1847a63eaff95d6a07
     ports:
-      - "${SUBMODEL_REGISTRY_PORT:-5008}:5004"
+      - "127.0.0.1:${SUBMODEL_REGISTRY_PORT:-5008}:5004"
     environment:
       - SERVER_PORT=5004
       - POSTGRES_HOST=db
@@ -195,7 +195,7 @@ services:
   discovery:
     image: eclipsebasyx/aasdiscovery-go:1.1.5@sha256:50908e03139f5099bbc78c4fcde79c0e15941b3d1bcda5a06abdbd481f70474d
     ports:
-      - "${DISCOVERY_PORT:-5009}:5004"
+      - "127.0.0.1:${DISCOVERY_PORT:-5009}:5004"
     environment:
       - SERVER_PORT=5004
       - POSTGRES_HOST=db
@@ -215,7 +215,7 @@ services:
   aasx_file_server:
     image: eclipsebasyx/aasxfileserver-go:1.1.5@sha256:f53140d01cfcd609a38cd21d15996276e9ac96936867263f85cc53d0144c272e
     ports:
-      - "${AASX_FILE_SERVER_PORT:-5010}:5004"
+      - "127.0.0.1:${AASX_FILE_SERVER_PORT:-5010}:5004"
     environment:
       - SERVER_PORT=5004
       - POSTGRES_HOST=db
@@ -236,7 +236,7 @@ services:
   aas_environment:
     image: eclipsebasyx/aasenvironment-go:1.1.5@sha256:a969ac3fd0bd24709f217d5285635f3b4e2eaa1491c33d2fe4f877dcb899bd4b
     ports:
-      - "${AAS_ENVIRONMENT_PORT:-5011}:5004"
+      - "127.0.0.1:${AAS_ENVIRONMENT_PORT:-5011}:5004"
     environment:
       - SERVER_PORT=5004
       - POSTGRES_HOST=db

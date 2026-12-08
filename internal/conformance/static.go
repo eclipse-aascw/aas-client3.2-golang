@@ -53,14 +53,6 @@ func ByPackage(findings []Finding) map[string][]Finding {
 // API maps to the header Accept.
 const serializationFormatOperation = "GenerateSerializationByIds"
 
-func goNames(names []string) []string {
-	result := make([]string, 0, len(names))
-	for _, name := range names {
-		result = append(result, GoName(name))
-	}
-	return result
-}
-
 // expectedOptions gives the names of the fields which the options of
 // operation must have, and those which they may have besides.
 func expectedOptions(operation *Operation) (required []string, allowed []string) {
