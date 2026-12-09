@@ -236,7 +236,7 @@ func TestConceptDescriptionRepository_PaginationWithIDShort(t *testing.T) {
 	slices.Sort(cdIdentifiers)
 
 	var got []string
-	pages := client.All(func(cursor *string) (types.IGetConceptDescriptionsResult, error) {
+	pages := followCursors(func(cursor *string) (types.IGetConceptDescriptionsResult, error) {
 		return conceptdescriptionrepository.GetAllConceptDescriptions(
 			t.Context(), server,
 			&conceptdescriptionrepository.GetAllConceptDescriptionsOptions{
@@ -419,7 +419,7 @@ func cdRepoChangedIDs(
 ) []string {
 	t.Helper()
 	result := []string{}
-	pages := client.All(func(cursor *string) (types.IGetAllConceptDescriptionsRecentChangesResult, error) {
+	pages := followCursors(func(cursor *string) (types.IGetAllConceptDescriptionsRecentChangesResult, error) {
 		options.Cursor = cursor
 		return conceptdescriptionrepository.GetAllConceptDescriptionsRecentChanges(t.Context(), server, &options)
 	})
@@ -560,7 +560,7 @@ func TestConceptDescriptionQuery_Pagination(t *testing.T) {
 
 	query := types.NewQuery(condition)
 	var got []string
-	pages := client.All(func(cursor *string) (types.IGetConceptDescriptionsResult, error) {
+	pages := followCursors(func(cursor *string) (types.IGetConceptDescriptionsResult, error) {
 		return conceptdescriptionrepository.QueryConceptDescriptions(
 			t.Context(), server, query,
 			&conceptdescriptionrepository.QueryConceptDescriptionsOptions{Limit: new(1), Cursor: cursor},
@@ -579,7 +579,7 @@ func TestConceptDescriptionQuery_Pagination(t *testing.T) {
 
 	idsQuery := cdRepoIDsQuery(condition)
 	var gotIDs []string
-	idPages := client.All(func(cursor *string) (*client.IDsResult, error) {
+	idPages := followCursors(func(cursor *string) (*client.IDsResult, error) {
 		return conceptdescriptionrepository.QueryConceptDescriptionIDs(
 			t.Context(), server, idsQuery,
 			&conceptdescriptionrepository.QueryConceptDescriptionIDsOptions{Limit: new(1), Cursor: cursor},

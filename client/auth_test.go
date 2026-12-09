@@ -30,7 +30,7 @@ type TokenProvider interface {
 
 type BearerTransport struct {
 	Base     http.RoundTripper
-	Origin   string // such as "https://aas.example.com", see originOf
+	Origin   string // such as "https://aas.example.com" or the base URL
 	Provider TokenProvider
 }
 
@@ -39,7 +39,8 @@ func originOf(u *url.URL) string {
 }
 
 func (t *BearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if originOf(req.URL) != t.Origin {
+	origin, err := url.Parse(t.Origin)
+	if err != nil || originOf(req.URL) != originOf(origin) {
 		return t.Base.RoundTrip(req)
 	}
 
@@ -116,6 +117,33 @@ func TestTheRecipeSendsTheTokenOnlyToTheOrigin(t *testing.T) {
 	}
 	if got := <-external; got != "" {
 		t.Fatalf("expected no token at the other host, but got %q", got)
+	}
+}
+
+func TestTheRecipeTakesTheOriginFromTheBaseURL(t *testing.T) {
+	got := make(chan string, 1)
+	aasServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got <- r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer aasServer.Close()
+
+	// NOTE: The scheme in upper case and the path of the base URL do not
+	// change the origin.
+	server := client.Server{
+		HTTPClient: &http.Client{Transport: &BearerTransport{
+			Base:     http.DefaultTransport,
+			Origin:   "HTTP" + strings.TrimPrefix(aasServer.URL, "http") + "/api/v3.2",
+			Provider: staticToken("SECRET"),
+		}},
+		BaseURL: aasServer.URL,
+	}
+
+	if err := submodelrepository.DeleteSubmodelByID(t.Context(), server, "urn:example:submodel:1"); err != nil {
+		t.Fatal(err)
+	}
+	if token := <-got; token != "Bearer SECRET" {
+		t.Fatalf("expected the token at the server, but got %q", token)
 	}
 }
 

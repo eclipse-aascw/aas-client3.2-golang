@@ -54,11 +54,15 @@ func FuzzHandleFromLocation(f *testing.F) {
 			if strings.Contains(encoded, "/") {
 				t.Fatalf("%q: the encoded handle %q has a slash", text, encoded)
 			}
-			for _, location := range []string{
+			locations := []string{
 				"https://example.com/api/v3.2/x" + statusSegment + encoded,
-				"/x" + statusSegment + encoded + "/$value",
 				exchange.URL("https://example.com/", statusSegment+encoded, "a=%2F"),
-			} {
+			}
+			// NOTE: Only the status of an invocation may have /$value appended.
+			if statusSegment == invocation.StatusSegment {
+				locations = append(locations, "/x"+statusSegment+encoded+"/$value")
+			}
+			for _, location := range locations {
 				handleID, err := invocation.HandleFromLocation(location, statusSegment)
 				if err != nil || handleID != text {
 					t.Fatalf("%q: expected the handle %q, but got %q and %v", location, text, handleID, err)

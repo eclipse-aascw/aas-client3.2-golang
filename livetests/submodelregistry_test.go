@@ -90,7 +90,7 @@ func (c *smRegCase) exists(submodelIdentifier string) bool {
 func (c *smRegCase) listOurs(options submodelregistry.GetAllSubmodelDescriptorsOptions) []string {
 	c.t.Helper()
 	result := []string{}
-	for _, id := range aasRegIDs(c.t, client.All(func(cursor *string) (types.IGetSubmodelDescriptorsResult, error) {
+	for _, id := range aasRegIDs(c.t, followCursors(func(cursor *string) (types.IGetSubmodelDescriptorsResult, error) {
 		options.Cursor = cursor
 		return submodelregistry.GetAllSubmodelDescriptors(c.ctx, c.server, &options)
 	})) {
@@ -287,7 +287,7 @@ func TestSubmodelRegistryQuery_Pagination(t *testing.T) {
 	slices.Sort(submodelIdentifiers)
 
 	query := types.NewQuery(condition)
-	got := aasRegIDs(t, client.All(func(cursor *string) (types.IGetSubmodelDescriptorsResult, error) {
+	got := aasRegIDs(t, followCursors(func(cursor *string) (types.IGetSubmodelDescriptorsResult, error) {
 		return submodelregistry.QuerySubmodelDescriptors(
 			c.ctx, c.server, query,
 			&submodelregistry.QuerySubmodelDescriptorsOptions{Limit: new(1), Cursor: cursor},

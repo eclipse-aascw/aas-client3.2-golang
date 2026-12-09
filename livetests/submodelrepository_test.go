@@ -419,7 +419,7 @@ func TestSubmodelRepository_PaginationWithIDShort(t *testing.T) {
 		smrPost(t, server, smrSubmodel(submodelIdentifier, &idShort))
 	}
 
-	submodels := collect(t, client.All(func(cursor *string) (types.IGetSubmodelsResult, error) {
+	submodels := collect(t, followCursors(func(cursor *string) (types.IGetSubmodelsResult, error) {
 		return submodelrepository.GetAllSubmodels(t.Context(), server, &submodelrepository.GetAllSubmodelsOptions{
 			IDShort: &idShort, Limit: new(1), Cursor: cursor,
 		})
@@ -430,7 +430,7 @@ func TestSubmodelRepository_PaginationWithIDShort(t *testing.T) {
 	}
 	assertEqual(t, submodelIdentifiers, sorted(got...))
 
-	references := collect(t, client.All(func(cursor *string) (types.IGetReferencesResult, error) {
+	references := collect(t, followCursors(func(cursor *string) (types.IGetReferencesResult, error) {
 		return submodelrepository.GetAllSubmodelsReference(t.Context(), server,
 			&submodelrepository.GetAllSubmodelsReferenceOptions{IDShort: &idShort, Limit: new(2), Cursor: cursor})
 	}))
@@ -459,7 +459,7 @@ func TestSubmodelRepository_FilterBySemanticID(t *testing.T) {
 	// the supplemental semantic IDs.
 	expected := sorted(withSemanticID, withSupplemental)
 
-	submodels := collect(t, client.All(func(cursor *string) (types.IGetSubmodelsResult, error) {
+	submodels := collect(t, followCursors(func(cursor *string) (types.IGetSubmodelsResult, error) {
 		return submodelrepository.GetAllSubmodels(t.Context(), server,
 			&submodelrepository.GetAllSubmodelsOptions{SemanticID: semanticID, Cursor: cursor})
 	}))
@@ -469,7 +469,7 @@ func TestSubmodelRepository_FilterBySemanticID(t *testing.T) {
 	}
 	assertEqual(t, expected, sorted(got...))
 
-	references := collect(t, client.All(func(cursor *string) (types.IGetReferencesResult, error) {
+	references := collect(t, followCursors(func(cursor *string) (types.IGetReferencesResult, error) {
 		return submodelrepository.GetAllSubmodelsReference(t.Context(), server,
 			&submodelrepository.GetAllSubmodelsReferenceOptions{SemanticID: semanticID, Cursor: cursor})
 	}))
@@ -566,7 +566,7 @@ func smrIDShorts(elements []types.ISubmodelElement) []string {
 func TestSubmodelElements_GetAllSubmodelElementsInPages(t *testing.T) {
 	server, submodelIdentifier := smrWithSubmodel(t, nil)
 
-	elements := collect(t, client.All(func(cursor *string) (types.IGetSubmodelElementsResult, error) {
+	elements := collect(t, followCursors(func(cursor *string) (types.IGetSubmodelElementsResult, error) {
 		return submodelrepository.GetAllSubmodelElements(t.Context(), server, submodelIdentifier,
 			&submodelrepository.GetAllSubmodelElementsOptions{Limit: new(1), Cursor: cursor})
 	}))
@@ -579,7 +579,7 @@ func TestSubmodelElements_GetAllSubmodelElementsInPages(t *testing.T) {
 func TestSubmodelElements_GetAllSubmodelElementsMetadataInPages(t *testing.T) {
 	server, submodelIdentifier := smrWithSubmodel(t, nil)
 
-	items := collect(t, client.All(func(cursor *string) (types.IGetSubmodelElementsMetadataResult, error) {
+	items := collect(t, followCursors(func(cursor *string) (types.IGetSubmodelElementsMetadataResult, error) {
 		return submodelrepository.GetAllSubmodelElementsMetadata(t.Context(), server, submodelIdentifier,
 			&submodelrepository.GetAllSubmodelElementsMetadataOptions{Limit: new(1), Cursor: cursor})
 	}))
@@ -958,7 +958,7 @@ func TestSubmodelValueOnly_GetAllSubmodelsValueOnlyWithIDShort(t *testing.T) {
 func TestSubmodelValueOnly_GetAllSubmodelElementsValueOnly(t *testing.T) {
 	server, submodel := smrWithValueSubmodel(t)
 
-	items := collect(t, client.All(func(cursor *string) (types.IGetSubmodelElementsValueResult, error) {
+	items := collect(t, followCursors(func(cursor *string) (types.IGetSubmodelElementsValueResult, error) {
 		return submodelrepository.GetAllSubmodelElementsValueOnly(t.Context(), server, submodel.ID(),
 			&submodelrepository.GetAllSubmodelElementsValueOnlyOptions{Limit: new(5), Cursor: cursor})
 	}))
@@ -1137,12 +1137,17 @@ func smrModelReference(submodelIdentifier string, keys ...types.IKey) types.IRef
 func TestSubmodelReferenceAndPath_GetAllSubmodelElementsReferenceInPages(t *testing.T) {
 	server, submodelIdentifier := smrWithSubmodel(t, new(uniqueIDShort("submodel")))
 
-	references := collect(t, client.All(func(cursor *string) (types.IGetReferencesResult, error) {
+	references := collect(t, followCursors(func(cursor *string) (types.IGetReferencesResult, error) {
 		return submodelrepository.GetAllSubmodelElementsReference(t.Context(), server, submodelIdentifier,
 			&submodelrepository.GetAllSubmodelElementsReferenceOptions{Limit: new(2), Cursor: cursor})
 	}))
 	var got []string
 	for _, reference := range references {
+		// NOTE: A server which gives a reference without the key of the
+		// element fails the test instead of aborting the whole run.
+		if len(reference.Keys()) < 2 {
+			t.Fatalf("Expected a reference to an element in the submodel, but got %d key(s)", len(reference.Keys()))
+		}
 		key := reference.Keys()[1]
 		got = append(got, stringification.MustKeyTypesToString(key.Type())+" "+key.Value())
 	}
@@ -1212,7 +1217,7 @@ func TestSubmodelReferenceAndPath_GetAllSubmodelsPathWithIDShort(t *testing.T) {
 func TestSubmodelReferenceAndPath_GetAllSubmodelElementsPathInPages(t *testing.T) {
 	server, submodelIdentifier := smrWithSubmodel(t, new(uniqueIDShort("submodel")))
 
-	got := collect(t, client.All(func(cursor *string) (types.IGetPathItemsResult, error) {
+	got := collect(t, followCursors(func(cursor *string) (types.IGetPathItemsResult, error) {
 		return submodelrepository.GetAllSubmodelElementsPath(t.Context(), server, submodelIdentifier,
 			&submodelrepository.GetAllSubmodelElementsPathOptions{Limit: new(3), Cursor: cursor})
 	}))

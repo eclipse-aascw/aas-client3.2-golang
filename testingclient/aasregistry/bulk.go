@@ -39,7 +39,7 @@ func BulkPostAssetAdministrationShellDescriptor(
 	return check.Do(c, func(s client.Server) (types.IOperationHandle, error) {
 		return aasregistry.BulkPostAssetAdministrationShellDescriptor(ctx, s, assetAdministrationShellDescriptors)
 	}, func(x *check.Exchange, got types.IOperationHandle) {
-		c.Location(x)
+		c.BulkStatusLocation(x)
 		c.Verifies("handle", got)
 	})
 }
@@ -67,7 +67,7 @@ func BulkPutAssetAdministrationShellDescriptorByID(
 	return check.Do(c, func(s client.Server) (types.IOperationHandle, error) {
 		return aasregistry.BulkPutAssetAdministrationShellDescriptorByID(ctx, s, assetAdministrationShellDescriptors)
 	}, func(x *check.Exchange, got types.IOperationHandle) {
-		c.Location(x)
+		c.BulkStatusLocation(x)
 		c.Verifies("handle", got)
 	})
 }
@@ -93,7 +93,7 @@ func BulkDeleteAssetAdministrationShellDescriptorByID(
 	return check.Do(c, func(s client.Server) (types.IOperationHandle, error) {
 		return aasregistry.BulkDeleteAssetAdministrationShellDescriptorByID(ctx, s, aasIdentifiers)
 	}, func(x *check.Exchange, got types.IOperationHandle) {
-		c.Location(x)
+		c.BulkStatusLocation(x)
 		c.Verifies("handle", got)
 	})
 }

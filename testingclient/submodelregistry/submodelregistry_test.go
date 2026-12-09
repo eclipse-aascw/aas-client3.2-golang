@@ -87,6 +87,20 @@ func TestBulkPostSubmodelWithoutLocation(t *testing.T) {
 	}
 }
 
+func TestBulkPostSubmodelWithTheStatusElsewhere(t *testing.T) {
+	_, err := submodelregistry.BulkPostSubmodel(t.Context(), server(golden.Response{
+		StatusCode: http.StatusAccepted, Header: http.Header{"Location": {"/bulk/status/h-1"}},
+	}), []types.ISubmodelDescriptor{descriptor(submodelID)})
+	noViolation(t, err)
+
+	// NOTE: The client takes the handle from the last segment after
+	// /bulk/status/, but the location must end there.
+	_, err = submodelregistry.BulkPostSubmodel(t.Context(), server(golden.Response{
+		StatusCode: http.StatusAccepted, Header: http.Header{"Location": {"/bulk/status/h-1?x=/y"}},
+	}), []types.ISubmodelDescriptor{descriptor(submodelID)})
+	noViolation(t, err)
+}
+
 func TestQuerySubmodelDescriptorIDsMustSelectTheIdentifiers(t *testing.T) {
 	aQuery := types.NewQuery(types.NewLogicalExpressionFromBooleanLiteral(types.NewBooleanLiteral(true)))
 	_, err := submodelregistry.QuerySubmodelDescriptorIDs(t.Context(), server(), aQuery, nil)

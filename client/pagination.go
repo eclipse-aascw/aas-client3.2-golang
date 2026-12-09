@@ -53,7 +53,9 @@ func (e *RepeatedCursorError) Error() string {
 // filters the items by the access rules after paging them gives empty pages
 // legitimately. Hence a server which keeps giving empty pages with ever new
 // cursors keeps the iteration going; a deadline in the context of the calls
-// in fetch bounds it.
+// in fetch bounds it. Set one when the server is not known to end its
+// listings: the Eclipse AASX Server 3.1, for example, lists no shell
+// descriptors, but gives a new cursor on every empty page.
 //
 // For example:
 //

@@ -42,7 +42,7 @@ func BulkPostSubmodel(
 	return check.Do(c, func(s client.Server) (types.IOperationHandle, error) {
 		return submodelregistry.BulkPostSubmodel(ctx, s, submodelDescriptors)
 	}, func(x *check.Exchange, got types.IOperationHandle) {
-		c.Location(x)
+		c.BulkStatusLocation(x)
 		c.Verifies("handle", got)
 	})
 }
@@ -70,7 +70,7 @@ func BulkPutSubmodelDescriptorsByID(
 	return check.Do(c, func(s client.Server) (types.IOperationHandle, error) {
 		return submodelregistry.BulkPutSubmodelDescriptorsByID(ctx, s, submodelDescriptors)
 	}, func(x *check.Exchange, got types.IOperationHandle) {
-		c.Location(x)
+		c.BulkStatusLocation(x)
 		c.Verifies("handle", got)
 	})
 }
@@ -95,7 +95,7 @@ func BulkDeleteSubmodelDescriptorsByID(
 	return check.Do(c, func(s client.Server) (types.IOperationHandle, error) {
 		return submodelregistry.BulkDeleteSubmodelDescriptorsByID(ctx, s, submodelIdentifiers)
 	}, func(x *check.Exchange, got types.IOperationHandle) {
-		c.Location(x)
+		c.BulkStatusLocation(x)
 		c.Verifies("handle", got)
 	})
 }

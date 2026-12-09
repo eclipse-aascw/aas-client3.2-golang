@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/eclipse-aascw/aas-client3.2-golang/internal/bulk"
+	"github.com/eclipse-aascw/aas-client3.2-golang/internal/invocation"
 	"github.com/eclipse-aascw/aas-core3.2-golang/types"
 )
 
@@ -22,6 +23,43 @@ func (c *Call) GlobalAssetIDsWithoutExternalSubjectID(assetIDs []types.ISpecific
 		c.Require(isNil(assetID) || assetID.Name() != "globalAssetId" || isNil(assetID.ExternalSubjectID()),
 			"Part 2 forbids an external subject ID for the global asset ID")
 	}
+}
+
+// InvocationStatusLocation ensures that the location of an accepted
+// asynchronous invocation ends with /operation-status/{handleId}, as Part 2
+// defines it. The client also accepts /$value appended, which Part 2 does not
+// define, so the testing client reports it.
+func (c *Call) InvocationStatusLocation(x *Exchange) {
+	c.statusLocation(x, invocation.StatusSegment)
+}
+
+// BulkStatusLocation ensures that the location of an accepted bulk operation
+// ends with /bulk/status/{handleId}, as Part 2 defines it.
+func (c *Call) BulkStatusLocation(x *Exchange) {
+	c.statusLocation(x, bulk.StatusSegment)
+}
+
+func (c *Call) statusLocation(x *Exchange, statusSegment string) {
+	location := x.Header.Get("Location")
+	c.Ensure(HasStatusLocation(location, statusSegment),
+		"the server must give the status in the header Location at %s{handleId}, but the location is %q",
+		statusSegment, location)
+}
+
+// HasStatusLocation checks that the path of the location ends with
+// statusSegment followed by a single non-empty segment, the handle.
+func HasStatusLocation(location string, statusSegment string) bool {
+	parsed, err := url.Parse(location)
+	if err != nil {
+		return false
+	}
+	path := parsed.EscapedPath()
+	index := strings.LastIndex(path, statusSegment)
+	if index < 0 {
+		return false
+	}
+	segment := path[index+len(statusSegment):]
+	return segment != "" && !strings.Contains(segment, "/")
 }
 
 // RedirectsToTheBulkResult ensures that the response redirects to the result

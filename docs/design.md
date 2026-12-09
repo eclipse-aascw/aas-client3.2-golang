@@ -868,14 +868,24 @@ page with fewer items than the limit, and a server which filters the items
 after paging them, for example by the access rules, gives long runs of empty
 pages legitimately. Hence the iterator follows empty pages with ever new
 cursors without a limit of its own; a deadline in the context of the calls
-bounds the iteration.
+bounds the iteration. Set one when the server is not known to end its
+listings: the Eclipse AASX Server 3.1, for example, lists no shell
+descriptors, but gives a new cursor on every empty page, so without a
+deadline the iteration never ends.
+
+```go
+ctx, cancel := context.WithTimeout(ctx, time.Minute)
+defer cancel()
+```
 
 Part 2 allows the servers to add properties of their own to the pages, such
 as `totalCount` in the paging metadata, but aas-core3.2-golang refuses every
 property which it does not know. Hence the client drops all the properties of
 a page but `paging_metadata` and `result`, and all the properties of the
 paging metadata but `cursor`, before the de-serialization
-(`jsonbody.AdaptPage`), for every paged result.
+(`jsonbody.AdaptPage`), for every paged result. A body without `result` is
+left as it is, so that the de-serialization reports it: dropping a misspelled
+`results` would give an empty page instead of an error.
 
 ### Errors
 
@@ -1120,10 +1130,13 @@ the element is not an operation.
 invocation with 202, and gives the status endpoint
 `.../operation-status/{handleId}` in the header `Location`, without a body.
 `InvokeOperationAsync` takes the handle from the last segment of that path,
-and returns it as a `types.IOperationHandle`. For a ValueOnly invocation,
-Part 2 adds `/$value` to the endpoints, so the location may end in
-`.../operation-status/{handleId}/$value`; the handle is the segment before
-it, and the users get the result with `GetOperationAsyncResultValueOnly`. The client never makes up a
+and returns it as a `types.IOperationHandle`. Part 2 defines the status only
+at `.../operation-status/{handleId}`, also for a ValueOnly invocation, but
+some servers append `/$value` to the location of the status of a ValueOnly
+invocation, as Part 2 does to the endpoint of its result. The client accepts
+such a location of an invocation, not of a bulk operation, and takes the
+handle from the segment before `/$value`; the testing client reports it, and
+the users get the result with `GetOperationAsyncResultValueOnly`. The client never makes up a
 handle, but only sends back the one from the `Location`, which is already in
 the form the server expects. Hence it does not encode the handle in base64url
 again, but only escapes it as a path segment. This works with the servers
@@ -1427,7 +1440,7 @@ type TokenProvider interface {
 
 type BearerTransport struct {
 	Base     http.RoundTripper
-	Origin   string // such as "https://aas.example.com", see originOf
+	Origin   string // such as "https://aas.example.com" or the base URL
 	Provider TokenProvider
 }
 
@@ -1440,7 +1453,8 @@ func originOf(u *url.URL) string {
 }
 
 func (t *BearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if originOf(req.URL) != t.Origin {
+	origin, err := url.Parse(t.Origin)
+	if err != nil || originOf(req.URL) != originOf(origin) {
 		// NOTE: Never send the token to another host, for example after a
 		// redirect to an external file.
 		return t.Base.RoundTrip(req)
@@ -1856,6 +1870,11 @@ are set:
   longer occurs; a fix of the server then shows up as a failure which asks to
   remove the mark, as an unexpected success does in the Python client. The
   marks are the same as in the Python client.
+* The tests follow the cursors with `followCursors` (`livetests/pagination_test.go`)
+  instead of `client.All`. It fails the test after 100 empty pages in a row,
+  so that a server which gives a new cursor on every empty page, as the
+  Eclipse AASX Server 3.1 does for the shell descriptors, does not keep the
+  run going until the timeout of `go test`. The Python client does the same.
 * The default configuration covers all the operations, the pagination, the
   content variants, and large file attachments and AASX packages. The
   getting-started test runs the examples of the README against the servers;

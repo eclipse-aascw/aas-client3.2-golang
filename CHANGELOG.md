@@ -6,6 +6,38 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
+## 1.0.0-rc.2 (unreleased)
+
+### Client
+
+* Keep the unknown properties of a page without `result`, so that the
+  de-serialization reports a misspelled `results` instead of giving an empty
+  page
+* Accept `/$value` after the handle only in the location of the status of
+  an invocation, not of a bulk operation; Part 2 defines it for neither
+
+### Testing Client
+
+* Report a location of the status of an asynchronous invocation or a bulk
+  operation which does not end with `/operation-status/{handleId}` or
+  `/bulk/status/{handleId}`, such as one with `/$value` appended
+
+### Documentation
+
+* The `BearerTransport` recipe takes the origin from `Origin` as a URL, so
+  that a base URL or a scheme in upper case works; before, the token was
+  never sent then. If you copied the recipe, update your copy
+* Say that a deadline bounds `client.All` on a server which gives a new
+  cursor on every empty page, such as the Eclipse AASX Server 3.1
+* Correct the design on `/$value` in the location of the status, which Part 2
+  does not define
+
+### Live Tests
+
+* Fail a test after 100 empty pages in a row instead of hanging until the
+  timeout of `go test`, and mark the paging of the shell descriptors as a
+  known bug of the Eclipse AASX Server 3.1
+
 ## 1.0.0-rc.1 (2026-12-09)
 
 Initial Go client for the HTTP/REST API V3.2.

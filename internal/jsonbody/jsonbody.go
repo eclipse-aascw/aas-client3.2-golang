@@ -108,16 +108,20 @@ func ParsePage[T any](response *http.Response, fromJsonable func(jsonable any) (
 // Part 2 allows the servers to add properties of their own, such as
 // totalCount in the paging metadata, but aas-core3.2 refuses every property
 // which it does not know. Everything which is not a page is left as it is, so
-// that the de-serialization reports it.
+// that the de-serialization reports it; this includes an object without
+// result, such as one with a misspelled "results", which would otherwise give
+// an empty page.
 func AdaptPage(jsonable any) error {
 	object, ok := jsonable.(map[string]any)
 	if !ok {
 		return nil
 	}
 
-	for key := range object {
-		if key != "paging_metadata" && key != "result" {
-			delete(object, key)
+	if _, ok := object["result"]; ok {
+		for key := range object {
+			if key != "paging_metadata" && key != "result" {
+				delete(object, key)
+			}
 		}
 	}
 

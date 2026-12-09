@@ -140,7 +140,12 @@ func TestAdaptPageDropsThePropertiesOfTheServers(t *testing.T) {
 		t.Fatalf("expected %v, but got %v", expected, jsonable)
 	}
 
-	// NOTE: Everything which is not a page is left to the de-serialization.
+	// NOTE: Everything which is not a page is left to the de-serialization,
+	// also a misspelled "results", which would otherwise give an empty page.
+	misspelled := map[string]any{"paging_metadata": map[string]any{}, "results": []any{}}
+	if err := jsonbody.AdaptPage(misspelled); err != nil || !hasKey(misspelled, "results") {
+		t.Fatalf("expected the misspelled results to be kept, but got %v and %v", misspelled, err)
+	}
 	for _, other := range []any{nil, []any{}, "page", map[string]any{"paging_metadata": "x"}} {
 		if err := jsonbody.AdaptPage(other); err != nil {
 			t.Fatalf("%v: unexpected %v", other, err)

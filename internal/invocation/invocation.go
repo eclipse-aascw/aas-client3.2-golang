@@ -35,17 +35,24 @@ const StatusSegment = "/operation-status/"
 // request: the last segment of the path after statusSegment, such as
 // "/operation-status/" or "/bulk/status/", URL-decoded.
 //
-// The location of a ValueOnly invocation may end in /$value, as Part 2 adds
-// it to the endpoints of the ValueOnly invocations; the handle is the segment
-// before it. The handle is the same for the status and the result, so the
-// users get the result with GetOperationAsyncResultValueOnly.
+// Part 2 defines the status of an invocation only at
+// .../operation-status/{handleId}, also for a ValueOnly invocation, but some
+// servers append /$value to the location of the status of a ValueOnly
+// invocation, as Part 2 does to the endpoint of its result. We accept such a
+// location of an invocation, not of a bulk operation, and take the handle
+// from the segment before /$value; the testing client reports it. The handle
+// is the same for the status and the result, so the users get the result
+// with GetOperationAsyncResultValueOnly.
 func HandleFromLocation(location string, statusSegment string) (string, error) {
 	parsed, err := url.Parse(location)
 	if err != nil {
 		return "", fmt.Errorf("expected the location of the status to be a URL: %w", err)
 	}
 
-	path := strings.TrimSuffix(parsed.EscapedPath(), "/$value")
+	path := parsed.EscapedPath()
+	if statusSegment == StatusSegment {
+		path = strings.TrimSuffix(path, "/$value")
+	}
 	segment := ""
 	if index := strings.LastIndex(path, statusSegment); index >= 0 {
 		segment = path[index+len(statusSegment):]
