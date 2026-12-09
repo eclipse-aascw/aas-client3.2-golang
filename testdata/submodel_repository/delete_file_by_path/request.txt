@@ -1,0 +1,2 @@
+DELETE https://example.com/api/v3.2/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8/submodel-elements/motor.list%5B0%5D/attachment
+Accept: application/json

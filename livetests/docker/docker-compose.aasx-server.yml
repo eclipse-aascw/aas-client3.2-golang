@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 aas-client3.2-python AUTHORS
+#
+# SPDX-License-Identifier: MIT
+
+# Start the Eclipse AASX Server for the live tests.
+#
+# The AASX Server serves the AAS Repository, the Submodel Repository, the Concept
+# Description Repository, the AAS Registry, the Discovery, the AASX File Server,
+# the Serialization API and the Description API in one service, under the base URL
+# http://localhost:${AASX_SERVER_PORT}. It implements the API version 3.1.
+#
+# NOTE (mristin):
+# The image has no tag "latest", so we pin the newest release by its tag and
+# digest. Its entry point, startForDemo.sh, ignores the arguments of the container
+# and loads an example package, so we call the server directly:
+# * without security, since the tests run locally,
+# * with the database (SQLite), since the in-memory mode is not maintained any
+#   more, and
+# * with an empty data directory on a tmpfs, so that every start is clean.
+
+name: aas-client3-2-live-tests-aasx-server
+
+services:
+  aasx_server:
+    image: adminshellio/aasx-server-blazor-for-demo:0.3.1.812-aasv3-alpha-latest@sha256:220a9599b359c20a096cf54b506ac5f246898e9f01e35fbd938fe1d33e25a4fe
+    entrypoint: ["dotnet", "AasxServerBlazor.dll"]
+    command:
+      - "--no-security"
+      - "--with-db"
+      - "--start-index"
+      - "0"
+      - "--data-path"
+      - "./aasxs"
+      - "--external-blazor"
+      - "http://localhost:${AASX_SERVER_PORT:-5030}"
+    tmpfs:
+      - /AasxServerBlazor/aasxs
+    ports:
+      - "127.0.0.1:${AASX_SERVER_PORT:-5030}:5001"

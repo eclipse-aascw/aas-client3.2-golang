@@ -1,0 +1,2 @@
+GET https://example.com/api/v3.2/concept-descriptions
+Accept: application/json

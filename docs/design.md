@@ -117,7 +117,10 @@ APIs:
 
 A vendored copy of the pinned OpenAPI files lives in `testdata/openapi/`, the
 same files as in the Python client, so that the conformance checks run
-offline.
+offline. Go has no YAML parser in its standard library, and the client takes
+no dependency for its tests either, so `_dev_scripts/openapi_to_json.py`
+keeps a JSON copy next to every YAML file, which the checks read; CI checks
+that the copies are up to date.
 
 ## Dependencies
 
@@ -161,6 +164,7 @@ github.com/eclipse-aascw/aas-client3.2-golang/
     profiles/                        # Service specification profiles as constants
     testingclient/                   # the testing client (see Testing Client)
     internal/                        # JSON bodies, metadata, value-only, query, invocation, …
+    livetests/                       # the live tests (see Live Tests)
     testdata/                        # golden files and the vendored OpenAPI
     docs/
 ```
@@ -190,13 +194,36 @@ together are merged into a single package, as in the Python client:
 | Description API | `description` | 1 |
 
 The helpers which several API packages share live under `internal/`, so they
-are not part of the public API: the JSON bodies of the requests and the
-responses (`internal/jsonbody`), the query parameters (`internal/query`), the
-operations on a submodel shared by the APIs (`internal/submodelops`), the
-renaming of the metadata (`internal/metadata`), the ValueOnly serialization
-(`internal/valueonly`), the invocation of operations (`internal/invocation`),
-the bodies of the bulk operations (`internal/bulk`) and the multipart bodies
-of the uploads (`internal/multipart`).
+are not part of the public API: sending a request and mapping the status
+codes and the media types of the response to errors (`internal/exchange`),
+the JSON bodies of the requests and the responses (`internal/jsonbody`), the
+query parameters (`internal/query`), the operations on a submodel shared by
+the APIs (`internal/submodelops`), the renaming of the metadata
+(`internal/metadata`), the ValueOnly serialization (`internal/valueonly`),
+the invocation of operations (`internal/invocation`), the bodies of the bulk
+operations (`internal/bulk`), the multipart bodies of the uploads
+(`internal/multipart`), the queries in the AAS Query Language
+(`internal/querylanguage`) and the signed identifiables
+(`internal/signed`).
+
+The rest of `internal/` serves the development: the fake server and the
+golden files of the unit tests (`internal/golden`), the conformance check and
+its generator (`internal/conformance`, see [Cross-checking against the
+OpenAPI](#cross-checking-against-the-openapi)), and the runner of the live
+tests (`internal/livetests/runner`).
+
+The testing client has internal packages of its own: running a call with its
+checks (`testingclient/internal/check`), dropping the connection in the middle
+of a request (`testingclient/internal/interruption`), following the
+asynchronous requests (`testingclient/internal/progress`) and capturing the
+state of a resource (`testingclient/internal/snapshot`), and for its variants,
+checking the effect of a call (`testingclient/sequential/internal/effect`)
+and testing these checks against fake servers
+(`testingclient/sequential/internal/effecttest`), keeping the history and
+checking the reads against it (`testingclient/concurrent/internal/record`),
+recording the operations of the generated packages in it
+(`testingclient/concurrent/internal/tracking`) and generating the concurrent
+packages (`testingclient/concurrent/internal/generator`).
 
 ## Transport
 
@@ -266,10 +293,19 @@ authentication. The users' `*http.Client` is never modified.
 
 When the `*http.Client` follows a redirect to a domain which is neither the
 original one nor one of its subdomains, `net/http` drops the headers
-`Authorization`, `WWW-Authenticate` and `Cookie` which the request carried. A wrapping `http.RoundTripper` which adds a token, however,
-adds it to every request it sends, including the one to the other host. Hence
-the documented recipes for authentication add the token only for the origin of
+`Authorization`, `WWW-Authenticate` and `Cookie` which the request carried. A
+wrapping `http.RoundTripper` which adds a token, however, adds it to every
+request it sends, including the one to the other host. The `oauth2.Transport`
+of `golang.org/x/oauth2`, which the `*http.Client` of
+`clientcredentials.Config.Client` uses, is such a wrapper: a download which
+the server redirects to an external file sends the token to that host. Hence
+the documented recipe for authentication adds the token only for the origin of
 the server (see [Authentication](#authentication)).
+
+The client does not refuse the redirects to other origins on its own, since
+the servers redirect to the external resources of file elements (see
+[Streaming](#streaming)), and since the `http.RoundTripper` below the
+`CheckRedirect` would add the token anyway.
 
 ### Streaming
 
@@ -370,7 +406,8 @@ type Download struct {
 	// ContentLength as the server announced it, or -1 if it did not.
 	ContentLength int64
 
-	// FileName from Content-Disposition (filename or filename*), or "".
+	// FileName from Content-Disposition (filename or filename*), else from
+	// X-FileName, which Part 2 gives for the AASX packages, or "".
 	FileName string
 
 	// unexported: the body of the response
@@ -382,7 +419,9 @@ func (d *Download) Close() error
 
 `Download` is an `io.ReadCloser`, so it works with `io.Copy`, `io.ReadAll`
 and every other reader in Go. Closing it releases the connection, also when it
-has not been read to the end.
+has not been read to the end. `client.NewDownload` wraps an `*http.Response`
+as a `Download`, so that the users can build downloads in the fakes of their
+own tests.
 
 **The envelope.** The OpenAPI of Part 2 sends the content in a single part
 `file` of `multipart/form-data`, and conveys the file name, "if supplied", in
@@ -580,8 +619,13 @@ spellings in the query (`deep` and `core`, `withBlobValue` and
 The points in time, such as `CreatedFrom` and the `date` of `$history`, are
 passed as `time.Time`. A `time.Time` always has a location, so the client
 needs no check for a missing time zone, as the Python client does. It sends
-the time in RFC 3339 with the fractions of a second (`time.RFC3339Nano`),
-since a version may last less than a second.
+the time as the Python client does (`datetime.isoformat`), so that both
+clients send the same query: the date and time, the fractions of a second in
+microseconds (in nanoseconds if the time has them), since a version may last
+less than a second, and the offset of the location, `+00:00` for UTC. An
+offset with seconds, such as the local mean time which the time zones give
+before about 1900 (`+00:53:28` for Berlin), has no form in RFC 3339, so such a
+time is sent in UTC; `datetime.isoformat` would write the seconds.
 
 Query parameters which allow only a single value, such as the deprecated
 `level` of `GetAllSubmodels-Reference` (only `core`), are omitted.
@@ -688,8 +732,8 @@ The line serves four purposes at once:
   OpenAPI](#cross-checking-against-the-openapi)).
 
 Hence the mapping lives in exactly one place, next to the code which
-implements it. The testing client follows the same format, and the same check
-applies to it.
+implements it. The testing client has the same doc comments, which a unit
+test of the testing client checks against those of the client.
 
 ### One Function per Operation
 
@@ -819,7 +863,19 @@ The iterator stops at the first page without a cursor, and also at an empty
 cursor, which the specification forbids (Constraint AASa-001), since passing
 it back would most probably restart the listing. If the server gives a cursor
 which it has already given before, the iterator yields a
-`*client.RepeatedCursorError` instead of looping forever.
+`*client.RepeatedCursorError` instead of looping forever. Part 2 allows a
+page with fewer items than the limit, and a server which filters the items
+after paging them, for example by the access rules, gives long runs of empty
+pages legitimately. Hence the iterator follows empty pages with ever new
+cursors without a limit of its own; a deadline in the context of the calls
+bounds the iteration.
+
+Part 2 allows the servers to add properties of their own to the pages, such
+as `totalCount` in the paging metadata, but aas-core3.2-golang refuses every
+property which it does not know. Hence the client drops all the properties of
+a page but `paging_metadata` and `result`, and all the properties of the
+paging metadata but `cursor`, before the de-serialization
+(`jsonbody.AdaptPage`), for every paged result.
 
 ### Errors
 
@@ -867,7 +923,11 @@ A response which can not be de-serialized gives a
 the body and the de-serialization error (`Unwrap`). Arguments which the client
 refuses before sending anything (an empty sequence for a bulk operation, a
 query which selects the other kind of result, a value which has no ValueOnly
-serialization) give an error that matches `client.ErrInvalidArgument`. The
+serialization, an ID-short path or the handle of an invocation or a bulk
+operation which is `""`, `"."` or `".."`, and an identifier or the handle of
+an AASX upload which is `""`; these are encoded in base64url, so `"."` and
+`".."` are harmless there) give an error that matches
+`client.ErrInvalidArgument`. The
 functions never panic on their input.
 
 The client is strict about the `Content-Type` of the responses which it
@@ -970,25 +1030,57 @@ them. This spares the users writing the ValueOnly serialization by hand, which
 is easy to get wrong (`"5"` instead of `5` for an `xs:int`). The client
 returns an error matching `client.ErrInvalidArgument` before sending anything
 if an instance has no ValueOnly serialization (an operation or a capability),
-or if a value can not be represented in JSON (an `xs:double` of `INF`, or an
-integer out of the safe range).
+if a number or a boolean is not valid for its value type as aas-core3.2
+verifies it (such as `0x1p4` or `1e3` for an `xs:decimal`, or `200` for an
+`xs:byte`; `strconv` would read them), or if a value can not be represented
+in JSON (an `xs:double` of `INF`, an
+integer out of the safe range, or an `xs:decimal` with a fraction which a
+`float64` does not represent exactly, such as `12345678901234567.89`, which
+would otherwise be rounded silently).
 
 The serialization lives in `internal/valueonly`, and follows the same rules as
 the Python client: the prose, the data type to value mapping and the examples
 of Part 1, the OpenAPI of Part 2, and [Eclipse BaSyx Go components][basyx-go]
 where they are silent. In particular, the elements without a value are left
 out, except in a submodel element list, where they are `null` so that the
-indices are the same as in the normal serialization, and the integral numbers
-are written without a fraction (`5`, not `5.0`). Both clients serialize the
-same instances to the same bytes; the shared golden files check this.
+indices are the same as in the normal serialization. The integers, and the
+`xs:decimal`s without a fraction in their lexical form, are written without
+one (`5`); the other numbers, every `xs:double` and `xs:float` and the
+`xs:decimal`s with a fraction, are written as Python writes a float, with a
+fraction also if they are integral (`5.0`, `9007199254740992.0`, `1e+16`),
+since the Python client holds them as floats. Both clients serialize the same
+instances to the same bytes; the shared golden files and a table of the bytes
+of `json.dumps` of Python check this.
 
-**The pages are arrays.** The OpenAPI types the results of
-`GetAllSubmodels-ValueOnly` and `GetAllSubmodelElements-ValueOnly` as a single
-JSON object instead of an array, which can not hold a page of several
-submodels. aas-core3.2-golang follows the prose of Part 2 and [Eclipse BaSyx Go
-components][basyx-go] instead, and so does the client: both pages are arrays,
-and each item of the page of the submodel elements is a JSON object with a
-single key, the ID-short of the element.
+**Specific asset IDs.** Part 1 and Part 2 disagree on the specific asset IDs
+of an entity. The prose of Part 1 keeps them in the ValueOnly serialization as
+they are in the normal one, an array of specific asset IDs with `name`,
+`value` and the optional attributes. The OpenAPI of Part 2, the JSON schema
+of Part 1 and aas-core give an array of objects with a single key instead,
+the name mapped to the value (`[{"serialNumber": "1234"}]`), which drops the
+other attributes. The client follows the prose of Part 1, as [Eclipse BaSyx
+Go components][basyx-go] v1.1.5 do, which produce and accept only that form.
+The testing client accepts both forms from a
+server: when it compares the values read from a server with those which follow
+from the normal view (package `testingclient/routes`), it compares the
+specific asset IDs by their names and values if the serializations differ
+otherwise.
+
+**The pages.** The OpenAPI types the result of `GetAllSubmodels-ValueOnly` as
+a single submodel value, a JSON object, which can not hold a page of several
+submodels. aas-core3.2-golang follows the prose of Part 2 and [Eclipse BaSyx
+Go components][basyx-go] instead, and so does the client: the page is an
+array of submodel values.
+
+The result of `GetAllSubmodelElements-ValueOnly` is a different case: the
+OpenAPI types it as a single JSON object keyed by the ID-shorts of the
+elements, which does hold several elements. aas-core3.2-golang and
+[Eclipse BaSyx Go components][basyx-go] give it as an array of JSON objects
+with a single key, the ID-short of the element, which keeps the order of the
+elements in the submodel. The client accepts both forms and gives the array:
+it turns an object into the array in the order of its keys in the body of the
+response, although JSON gives the keys of an object no meaning of order
+(`jsonbody.ElementValuePageAdapter`).
 
 ### Paths
 
@@ -1028,7 +1120,10 @@ the element is not an operation.
 invocation with 202, and gives the status endpoint
 `.../operation-status/{handleId}` in the header `Location`, without a body.
 `InvokeOperationAsync` takes the handle from the last segment of that path,
-and returns it as a `types.IOperationHandle`. The client never makes up a
+and returns it as a `types.IOperationHandle`. For a ValueOnly invocation,
+Part 2 adds `/$value` to the endpoints, so the location may end in
+`.../operation-status/{handleId}/$value`; the handle is the segment before
+it, and the users get the result with `GetOperationAsyncResultValueOnly`. The client never makes up a
 handle, but only sends back the one from the `Location`, which is already in
 the form the server expects. Hence it does not encode the handle in base64url
 again, but only escapes it as a path segment. This works with the servers
@@ -1145,7 +1240,8 @@ reasons as in the Python client: the prose of Part 2 gives both results as
 The paging metadata of a query result may state the `resultType` (such as
 `Submodel` or `Identifier`), which the paging metadata of aas-core3.2-golang
 does not know. The client checks that it matches the kind of result which was
-asked for, and removes it before the de-serialization. The OpenAPI requires
+asked for, and removes it before the de-serialization, together with the
+other properties of the server (see [Pagination](#pagination)). The OpenAPI requires
 the paging metadata in all the query results except
 `QueryResultAssetAdministrationShell`; the client accepts a missing paging
 metadata there as a page without a cursor, and refuses it elsewhere.
@@ -1191,8 +1287,10 @@ three differences, which the package `asyncbulk` implements:
   Go components][basyx-go] do. Following the redirect would fetch the result,
   and the users could not fetch it afterwards. Hence the client does not
   follow it (see [Redirects](#redirects)), and `BulkGetAsyncStatus` gives an
-  `asyncbulk.BulkStatus`, which tells whether the bulk operation is finished,
-  and gives the status and `Retry-After` while it runs.
+  `*asyncbulk.BulkStatus`, which tells whether the bulk operation is
+  finished (`Finished`), and gives the status and `Retry-After` (as a
+  `*time.Duration`) while it runs. It is a pointer, so that a failed call can
+  not look like a finished one.
 * **A failed bulk operation is an error.** The result has no content if all
   the items were processed (204), and the messages of the failed items with
   400 otherwise, since a bulk operation is atomic. Hence `BulkGetAsyncResult`
@@ -1289,13 +1387,18 @@ does not fit the requested resource.
 The library does not implement any login mechanism. Every login mechanism
 lives in the `*http.Client`:
 
-* OIDC and OAuth 2: for example, the `*http.Client` of
-  `golang.org/x/oauth2/clientcredentials.Config.Client`, which obtains and
-  refreshes the tokens with the client credentials flow,
-* basic authentication and API keys: a wrapping `http.RoundTripper` which
-  sets the header,
+* OIDC, OAuth 2, basic authentication and API keys: a wrapping
+  `http.RoundTripper` which sets the header `Authorization` (or the header of
+  the API key) only for the origin of the server, as `BearerTransport` below,
 * mutual TLS: the client certificate in the `tls.Config` of the
   `*http.Transport`.
+
+The `*http.Client` of `golang.org/x/oauth2/clientcredentials.Config.Client` is
+not enough on its own: its `oauth2.Transport` adds the token to every request,
+including a redirect which the `*http.Client` follows to another host (see
+[Redirects](#redirects)). Its token source, `clientcredentials.Config.TokenSource`,
+obtains and refreshes the tokens with the client credentials flow, and plugs
+into `BearerTransport` as its `TokenProvider` (see below).
 
 ### Token Revocation
 
@@ -1324,8 +1427,16 @@ type TokenProvider interface {
 
 type BearerTransport struct {
 	Base     http.RoundTripper
-	Origin   string // such as "https://aas.example.com"
+	Origin   string // such as "https://aas.example.com", see originOf
 	Provider TokenProvider
+}
+
+// originOf gives the scheme and the host of u, with the port only if u has
+// one, in lower case, such as "https://aas.example.com". A URL which gives
+// the default port explicitly is another origin here, so the token is left
+// out rather than sent to the wrong host.
+func originOf(u *url.URL) string {
+	return strings.ToLower(u.Scheme + "://" + u.Host)
 }
 
 func (t *BearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -1336,7 +1447,9 @@ func (t *BearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 
 	resp, err := t.send(req)
-	if err != nil || resp.StatusCode != http.StatusUnauthorized || req.GetBody == nil {
+	// NOTE: A request without a body, such as a GET, has no GetBody either.
+	replayable := req.Body == nil || req.Body == http.NoBody || req.GetBody != nil
+	if err != nil || resp.StatusCode != http.StatusUnauthorized || !replayable {
 		return resp, err
 	}
 
@@ -1347,8 +1460,10 @@ func (t *BearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	t.Provider.Invalidate()
 
 	retry := req.Clone(req.Context())
-	if retry.Body, err = req.GetBody(); err != nil {
-		return nil, err
+	if req.GetBody != nil {
+		if retry.Body, err = req.GetBody(); err != nil {
+			return nil, err
+		}
 	}
 	return t.send(retry)
 }
@@ -1361,6 +1476,80 @@ func (t *BearerTransport) send(req *http.Request) (*http.Response, error) {
 	withToken := req.Clone(req.Context())
 	withToken.Header.Set("Authorization", "Bearer "+token)
 	return t.Base.RoundTrip(withToken)
+}
+```
+
+With the client credentials flow of `golang.org/x/oauth2`, the token
+provider wraps the token source of `clientcredentials.Config`, and starts a
+new one to invalidate the token. The token source fetches the tokens with
+`http.DefaultClient` unless its context carries another `*http.Client` under
+`oauth2.HTTPClient`, and its `Token` takes no context, so the provider gives
+it a client with a timeout and stops waiting when the request ends; otherwise
+a stalled identity provider blocks every request:
+
+```go
+type ClientCredentials struct {
+	Config *clientcredentials.Config
+
+	mu     sync.Mutex
+	source oauth2.TokenSource
+}
+
+func (c *ClientCredentials) Token(ctx context.Context) (string, error) {
+	c.mu.Lock()
+	if c.source == nil {
+		// NOTE: The source keeps its context for the later tokens, so it
+		// must not be the context of a single request.
+		c.source = c.Config.TokenSource(context.WithValue(context.Background(),
+			oauth2.HTTPClient, &http.Client{Timeout: 30 * time.Second}))
+	}
+	source := c.source
+	c.mu.Unlock()
+
+	type result struct {
+		token *oauth2.Token
+		err   error
+	}
+	// NOTE: Token of the source takes no context; the buffer lets the
+	// goroutine finish after the request has given up.
+	done := make(chan result, 1)
+	go func() {
+		token, err := source.Token()
+		done <- result{token, err}
+	}()
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case r := <-done:
+		if r.err != nil {
+			return "", r.err
+		}
+		return r.token.AccessToken, nil
+	}
+}
+
+func (c *ClientCredentials) Invalidate() {
+	c.mu.Lock()
+	c.source = nil
+	c.mu.Unlock()
+}
+
+config := &clientcredentials.Config{
+	ClientID:     clientID,
+	ClientSecret: clientSecret,
+	TokenURL:     "https://idp.example.com/token",
+	// NOTE: Without an AuthStyle, x/oauth2 retries a failed token request
+	// with the other style, which doubles the time of a failing fetch.
+	AuthStyle: oauth2.AuthStyleInHeader,
+}
+
+server := client.Server{
+	HTTPClient: &http.Client{Transport: &BearerTransport{
+		Base:     http.DefaultTransport,
+		Origin:   "https://aas.example.com",
+		Provider: &ClientCredentials{Config: config},
+	}},
+	BaseURL: "https://aas.example.com/api/v3.2",
 }
 ```
 
@@ -1411,9 +1600,10 @@ mapping coincides with the OpenAPI. Our functions follow strict conventions,
 so we check them in two parts against the vendored OpenAPI in
 `testdata/openapi`. The unit test runs both parts on every commit.
 
-The **static part** parses the sources of the client and of the testing client
-with `go/parser` and `go/ast`, without running them. It reads the operation
-each function implements from its doc comment (see [Operations in the Doc
+The **static part** parses the sources of the API packages of the client with
+`go/parser` and `go/ast`, without running them; it skips `internal/`,
+`testdata/` and `testingclient/`. It reads the operation each function
+implements from its doc comment (see [Operations in the Doc
 Comments](#operations-in-the-doc-comments)), and checks that:
 
 * the operation exists, with the same method and path,
@@ -1423,12 +1613,18 @@ Comments](#operations-in-the-doc-comments)), and checks that:
 * the following parameters are the path parameters, in order, and then the
   payload,
 * the fields of the options type are the query parameters and the fields of a
-  multipart body, and the function takes no options if there are none, and
-* the testing client mirrors the client: the same packages, with the same
-  functions and signatures.
+  multipart body, and the function takes no options if there are none.
 
-The API packages are discovered, not listed: they are the packages whose
-exported functions state an operation. The variants of an operation (such as
+A unit test of the testing client (`testingclient/mirror_test.go`) checks that
+it mirrors the client: the same packages, with the same functions,
+signatures and doc comments. It finds the API packages with the same
+discovery as the static part.
+
+The API packages are discovered: they are the packages whose exported
+functions state an operation. A small table assigns each API group of the
+OpenAPI (a tag) to its package, so that the check also reports an operation in
+the wrong package; a new API group needs a new row. The check finds
+aas-core3.2-golang with `go list`, to read the names of its types. The variants of an operation (such as
 `QuerySubmodelIDs` of `QuerySubmodels` and `GetSelfDescriptionProfiles` of
 `GetSelfDescription`) are recognized by the rule of their names: a variant
 extends the name of the function in the singular by a suffix, and lives next
@@ -1523,9 +1719,15 @@ The checks need the raw response besides the parsed value. The testing client
 calls the function of the client with a shallow copy of the `*http.Client`
 whose `http.RoundTripper` wraps the users' one and records the exchange: the
 request, the status code, the headers and the body (for the downloads, the
-number of bytes passing through). Hence the testing client uses only the
-exported API of the client, and the build and parse functions stay unexported
-(see [Build, Send, Parse](#build-send-parse)). The Python client, in contrast,
+number of bytes passing through). Hence the testing client calls the
+operations only through the exported functions of the client, and the build
+and parse functions of the API packages stay unexported (see [Build, Send,
+Parse](#build-send-parse)). To check the responses, it reuses some internal
+packages of the module: the URLs and the status codes
+(`internal/exchange`), the JSON bodies (`internal/jsonbody`), the ValueOnly
+serialization (`internal/valueonly`) and the bulk operations
+(`internal/bulk`); the generator of the concurrent testing client reads the
+API packages with `internal/conformance`. The Python client, in contrast,
 shares its private functions with the testing client, which its contracts
 need.
 
@@ -1556,27 +1758,38 @@ identifier against the writes: not invented, regular and, recorded but not
 enforced by default, atomic. The history is carried by the `*http.Client` of
 the server, so the signatures stay the same as in the client. The packages are
 generated from the testing client by a generator under `internal/`, which
-lists the tracked operations; a unit test checks that they are up to date.
+lists the tracked operations; a unit test checks that they are up to date. A
+write through the shell stops checking the reads of the submodel, which the
+Submodel Repository API serves at the same base URL in an AAS environment. A
+resource which is also written in another way (the concurrent packages of the
+Submodel API or the AAS API at its endpoint, a separate service on the same
+database, or the synchronization of a registry) must be written through one
+API only, or its reads may be blamed for writes which the history did not see.
 
 **Same module.** The testing client needs no dependency the client does not
 have, so it lives in the same module and is released with it. The users who
 do not import it do not compile it. A change of the client changes the testing
-client in the same pull request, and the conformance check covers both.
+client in the same pull request, and the unit tests check that the testing
+client mirrors the client.
 
 ## Documentation
 
 The reference documentation is the doc comments, rendered on pkg.go.dev.
 Besides it:
 
-* **Examples.** Every API package has `Example…` functions in its tests, such
-  as `ExampleGetSubmodelByID`, which pkg.go.dev shows next to the functions.
-  `go test` compiles them, and runs those with an `// Output:` comment against
-  a fake server, so the examples can not go stale.
-* **Getting started.** The [README](../README.md) and a page in `docs/` walk
-  through the most common tasks: connecting to a server, listing and getting
-  shells and submodels, reading a value, uploading and downloading a file,
-  logging in with OIDC, and starting a local server with the same Docker
-  Compose setup as the live tests.
+* **Examples.** Every API package, `client`, `profiles` and `testingclient`
+  have `Example…` functions in their `example_test.go`, such as
+  `ExampleGetAllAssetAdministrationShells` and `client.ExampleHTTPError`,
+  which pkg.go.dev shows next to the functions. They run against a fake server
+  of `net/http/httptest`, and `go test` checks their `// Output:`, so the
+  examples can not go stale. The example of the README is the `Example` of
+  `submodelrepository`, and a unit test checks that both have the same code.
+* **Getting started.** The [README](../README.md) and
+  [getting-started.md](getting-started.md) walk through the most common
+  tasks: starting a local server with the Docker Compose setup of the live
+  tests, connecting to a server, listing the shells, reading a submodel and a
+  value, downloading a file, handling the errors, and logging in (by
+  reference to [Authentication](#authentication)).
 * **Index of the operations.** `docs/operations.md` lists all the operations
   of the specification, grouped by API, each with its operation ID, method,
   path and the function which implements it. It is generated from the
@@ -1627,13 +1840,14 @@ are set:
 * We use [Eclipse BaSyx Go components][basyx-go], which implement the API
   v3.2, started with the same Docker Compose files as the Python client: the
   three repositories, the two registries, the discovery, the AASX file server
-  and the AAS environment, pinned by their digests, with a configuration
-  without access control and one with Keycloak, OIDC and ABAC.
+  and the AAS environment, pinned by their digests, without access
+  control. The runner can also start FA³ST and the Eclipse AASX Server
+  instead, with the other Compose files of the Python client.
 * The tests read the base URLs from the same environment variables as the
   Python client (`AAS_CLIENT3_2_LIVE_SUBMODEL_REPOSITORY_URL` and so on), so
   one running setup serves both clients. A small program under `internal/`
-  starts the servers, waits until they respond, runs `go test ./livetests/...`
-  and stops the servers.
+  (`go run ./internal/livetests/runner`) starts the servers, waits until
+  they respond, runs `go test ./livetests/...` and stops the servers.
 * The tests are agnostic of the server, so they also run against other
   servers, such as Eclipse BaSyx Java or FA³ST.
 * The known problems of a server are marked, with a note naming the issue of
@@ -1643,18 +1857,45 @@ are set:
   remove the mark, as an unexpected success does in the Python client. The
   marks are the same as in the Python client.
 * The default configuration covers all the operations, the pagination, the
-  content variants, and large file attachments and AASX packages. The OIDC
-  configuration covers obtaining a token with the client credentials flow,
-  403 for missing permissions, expired tokens followed by a refresh and a
-  retry, and invalidating the token while the client is in use.
+  content variants, and large file attachments and AASX packages. The
+  getting-started test runs the examples of the README against the servers;
+  the unit tests run the same example against a fake server (see
+  [Documentation](#documentation)).
+* The target `basyx-go-oidc` (`docker-compose.oidc.yml`) runs the tests of
+  authentication (`livetests/oidc_test.go`): the Submodel Repository of BaSyx
+  Go with ABAC, which checks the JWT access tokens itself (signature, expiry
+  and audience, against the keys of the issuers in its trustlist), behind an
+  nginx reverse proxy, with Keycloak as the identity provider. The tests copy
+  the recipe of [Token Revocation](#token-revocation), which must stay the
+  same as here, and obtain the tokens with the client credentials flow over
+  `net/http`, since the module does not depend on `golang.org/x/oauth2`. They
+  check that:
+  * a token is accepted, a forged one gives 401, and a request without a
+    token is denied (BaSyx Go treats it as anonymous, and its access rules
+    deny it with 403; a server without anonymous access answers 401),
+  * the download of a `File` element whose value is an external URL, which
+    BaSyx Go redirects (302) to another origin of the proxy, reaches that
+    origin without the token, and
+  * after a real expiry (Keycloak issues the tokens of the test client for 5
+    seconds), a GET and a PUT get 401, the provider is asked for a new token,
+    and the retry succeeds.
+
+  The runner generates the client secret on every start, and Keycloak
+  substitutes it in the realm on import, so no secret is in the repository.
+  The tests are skipped unless the variables `AAS_CLIENT3_2_LIVE_OIDC_…` are
+  set; the other live tests do not run against this target.
 
 The live tests run on a developer's machine whenever deemed necessary.
 
 ### Continuous Integration
 
 CI runs the same checks as aas-core3.2-golang: `gofmt`, `go vet`, the unit
-tests on the Go version of `go.mod` and on the latest stable Go, with
-coverage, `govulncheck`, and the REUSE check.
+tests on the Go version of `go.mod` and on the latest stable Go, with the race
+detector and coverage, `govulncheck`, and the REUSE check. It also runs
+`golangci-lint` with the configuration in `.golangci.yml`: the standard
+linters, `revive` and `unparam`, and checks that the tests of every package of
+the testing client run it (`bash _dev_scripts/check_testingclient_coverage.sh`,
+which lists the packages that only the tests of other packages run).
 
 ## Releases
 

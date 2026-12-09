@@ -1,0 +1,2 @@
+GET https://example.com/api/v3.2/shell-descriptors/dXJuOmV4YW1wbGU6YWFzOjE
+Accept: application/json

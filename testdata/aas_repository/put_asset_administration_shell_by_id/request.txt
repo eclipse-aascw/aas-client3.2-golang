@@ -1,0 +1,13 @@
+PUT https://example.com/api/v3.2/shells/dXJuOmV4YW1wbGU6YWFzOjE
+Accept: application/json
+Content-Type: application/json
+
+{
+  "idShort": "someShell",
+  "id": "urn:example:aas:1",
+  "assetInformation": {
+    "assetKind": "Instance",
+    "globalAssetId": "urn:example:asset:1"
+  },
+  "modelType": "AssetAdministrationShell"
+}

@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 aas-client3.2-python AUTHORS
+#
+# SPDX-License-Identifier: MIT
+
+# Start FA³ST Service of Fraunhofer IOSB for the live tests.
+#
+# FA³ST Service serves the AAS Repository, the Submodel Repository, the Concept
+# Description Repository, the Serialization API and the Description API in one
+# service, under the base URL http://localhost:${FAAAST_PORT}/api/v3.1.
+#
+# NOTE (mristin):
+# The released version 1.3.0 implements the API version 3.0, so we take the
+# snapshot of 1.4.0, which implements the API version 3.1, the closest to the
+# version 3.2 of the client. We pin it by its digest, since the snapshot tag moves.
+# Update the digest deliberately, and re-run the live tests.
+#
+# FA³ST Service serves HTTPS with a self-signed certificate by default; we switch to
+# plain HTTP, since the tests run locally, and override the configuration on
+# the command line in the JSONPath notation of FA³ST.
+
+name: aas-client3-2-live-tests-faaast
+
+services:
+  faaast:
+    image: fraunhoferiosb/faaast-service:1.4.0-SNAPSHOT@sha256:3aa0bfe244a076030c440ab46595746ce3217d51dcdaf8929f5098720c2ed7ac
+    command:
+      - "--empty-model"
+      - "endpoints[0].sslEnabled=false"
+      - "endpoints[0].port=8080"
+    ports:
+      - "127.0.0.1:${FAAAST_PORT:-5020}:8080"

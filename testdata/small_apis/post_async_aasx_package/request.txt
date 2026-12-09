@@ -1,0 +1,5 @@
+POST https://example.com/api/v3.2/packages-async
+Accept: application/json
+Content-Type: multipart/form-data; boundary=boundary
+
+b'--boundary\r\nContent-Disposition: form-data; name="file"\r\nContent-Type: application/asset-administration-shell-package\r\n\r\nPK\x03\x04\r\n--boundary--\r\n'

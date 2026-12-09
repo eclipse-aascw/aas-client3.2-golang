@@ -1,0 +1,2 @@
+DELETE https://example.com/api/v3.2/packages/cGFja2FnZS0x
+Accept: application/json

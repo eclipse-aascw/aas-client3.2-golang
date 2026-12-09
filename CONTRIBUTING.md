@@ -29,15 +29,70 @@ statements with the OpenAPI of the specification.
 
 ## Running the Checks Locally
 
-Once the client is implemented, run the same checks as CI:
+Run the same checks as CI:
 
 ```bash
 gofmt -l .
 go vet ./...
-go test ./...
+go generate ./...
+go test -race ./...
+bash _dev_scripts/check_testingclient_coverage.sh
 ```
 
-`gofmt` should print nothing.
+CI also runs [golangci-lint](https://golangci-lint.run/) with the
+configuration in [.golangci.yml](.golangci.yml):
+
+```bash
+golangci-lint run ./...
+```
+
+`gofmt` should print nothing, the script should find no package of the
+testing client without coverage from its own tests, and `go generate` should
+leave no changes
+(`git diff`): it regenerates the list of the functions for the conformance
+check, the functions of the profiles,
+[docs/operations.md](docs/operations.md) and the packages of the concurrent
+testing client (`testingclient/concurrent`). Run it after you add or rename a
+function.
+
+The checks read the OpenAPI in `testdata/openapi` from JSON copies of the
+YAML files, since Go has no YAML parser in its standard library. After you
+change a YAML file, update the copies with Python 3:
+
+```bash
+pip install -r _dev_scripts/requirements.txt
+python3 _dev_scripts/openapi_to_json.py
+```
+
+The packages which parse the responses of the servers or serialize the
+values of the users have fuzz tests (`Fuzz…` in `fuzz_test.go`), which check
+properties such as round trips. `go test ./...` runs their seed corpora and
+the inputs in `testdata/fuzz/`; fuzz a single target with:
+
+```bash
+go test -run='^$' -fuzz='^FuzzUnmarshalMarshal$' -fuzztime=2m ./internal/jsonbody/
+```
+
+A failing input is written to `testdata/fuzz/FuzzXxx/` of the package; commit
+it with the fix, so that it stays a regression test. CI fuzzes every target
+for 30 seconds on the pushes to `main`.
+
+The live tests in `livetests/` run the client against real servers in
+Docker. They are skipped unless their environment variables are set; this
+starts Eclipse BaSyx Go, runs them and stops the servers:
+
+```bash
+go run ./internal/livetests/runner
+```
+
+The tests of authentication run against another target, the Submodel
+Repository of BaSyx Go with access control behind a reverse proxy, with
+Keycloak as the identity provider (`livetests/docker/docker-compose.oidc.yml`).
+The runner generates a throwaway client secret on every start:
+
+```bash
+go run ./internal/livetests/runner -target basyx-go-oidc
+```
 
 ## Licensing
 

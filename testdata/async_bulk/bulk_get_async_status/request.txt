@@ -1,0 +1,3 @@
+GET https://example.com/api/v3.2/bulk/status/some%2Fhandle
+Accept: application/json
+(the redirects are not followed)

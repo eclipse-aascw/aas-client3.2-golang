@@ -7,7 +7,50 @@ version = 1
 # The list of authors, which is plain prose, and the module metadata, which
 # can not carry a comment.
 [[annotations]]
-path = ["AUTHORS", "go.mod"]
+path = ["AUTHORS", "go.mod", "go.sum"]
 precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 aas-client3.2-golang AUTHORS"
+SPDX-License-Identifier = "MIT"
+
+# The golden files (recorded requests and responses) and the test inputs are
+# shared with aas-client3.2-python, and compared byte by byte by the tests.
+# Many of them (e.g., JSON) can not carry a comment.
+[[annotations]]
+path = "testdata/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 aas-client3.2-python AUTHORS", "2026 aas-client3.2-golang AUTHORS"]
+SPDX-License-Identifier = "MIT"
+
+# The inputs of the fuzz tests (go test fuzz v1), which can not carry
+# a comment.
+[[annotations]]
+path = "**/testdata/fuzz/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 aas-client3.2-golang AUTHORS"
+SPDX-License-Identifier = "MIT"
+
+# The OpenAPI documents are copied verbatim from admin-shell-io/aas-specs-api.
+# They are published by IDTA under CC BY 4.0, as stated in their info.license.
+# The JSON files are the same documents, converted from the YAML by
+# _dev_scripts/openapi_to_json.py so that the tests need no YAML library.
+[[annotations]]
+path = ["testdata/openapi/**/*.yaml", "testdata/openapi/**/*.json"]
+precedence = "override"
+SPDX-FileCopyrightText = "Industrial Digital Twin Association e. V."
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# The Docker Compose files and the operation delegate of the live tests come
+# from aas-client3.2-python, so that both clients run against the same setup.
+[[annotations]]
+path = "livetests/docker/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 aas-client3.2-python AUTHORS", "2026 aas-client3.2-golang AUTHORS"]
+SPDX-License-Identifier = "MIT"
+
+# The setup with an identity provider is our own; the access rules, the
+# trustlist and the realm are JSON, which can not carry a comment.
+[[annotations]]
+path = ["livetests/docker/docker-compose.oidc.yml", "livetests/docker/oidc/**"]
+precedence = "override"
 SPDX-FileCopyrightText = "2026 aas-client3.2-golang AUTHORS"
 SPDX-License-Identifier = "MIT"

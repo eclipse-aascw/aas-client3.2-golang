@@ -1,0 +1,2 @@
+GET https://example.com/api/v3.2/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8/$metadata
+Accept: application/json

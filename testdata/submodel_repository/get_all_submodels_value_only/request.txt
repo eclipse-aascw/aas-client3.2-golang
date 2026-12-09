@@ -1,0 +1,2 @@
+GET https://example.com/api/v3.2/submodels/$value?semanticId=eyJ0eXBlIjogIkV4dGVybmFsUmVmZXJlbmNlIiwgImtleXMiOiBbeyJ0eXBlIjogIkdsb2JhbFJlZmVyZW5jZSIsICJ2YWx1ZSI6ICJodHRwczovL2V4YW1wbGUuY29tL3NlbWFudGljcy9uYW1lcGxhdGUifV19&idShort=someSubmodel&limit=10&cursor=abc&level=core&extent=withBlobValue
+Accept: application/json

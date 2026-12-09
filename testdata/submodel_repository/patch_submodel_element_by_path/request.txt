@@ -1,0 +1,10 @@
+PATCH https://example.com/api/v3.2/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8/submodel-elements/motor.speed
+Accept: application/json
+Content-Type: application/json
+
+{
+  "idShort": "speed",
+  "valueType": "xs:double",
+  "value": "1.5",
+  "modelType": "Property"
+}

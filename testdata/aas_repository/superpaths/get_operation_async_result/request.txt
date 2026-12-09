@@ -1,0 +1,2 @@
+GET https://example.com/api/v3.2/shells/dXJuOmV4YW1wbGU6YWFzOjE/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8/submodel-elements/motor.list%5B0%5D/operation-results/handle%2F1
+Accept: application/json

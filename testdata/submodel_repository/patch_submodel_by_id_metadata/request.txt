@@ -1,0 +1,18 @@
+PATCH https://example.com/api/v3.2/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8/$metadata
+Accept: application/json
+Content-Type: application/json
+
+{
+  "idShort": "someSubmodel",
+  "id": "https://example.com/ids/sm/1?x=ü",
+  "semanticId": {
+    "type": "ExternalReference",
+    "keys": [
+      {
+        "type": "GlobalReference",
+        "value": "https://example.com/semantics/nameplate"
+      }
+    ]
+  },
+  "modelType": "Submodel"
+}

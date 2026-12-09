@@ -1,0 +1,2 @@
+DELETE https://example.com/api/v3.2/shells/dXJuOmV4YW1wbGU6YWFzOjE/submodel-refs/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8
+Accept: application/json

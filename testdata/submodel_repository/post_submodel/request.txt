@@ -1,0 +1,38 @@
+POST https://example.com/api/v3.2/submodels
+Accept: application/json
+Content-Type: application/json
+
+{
+  "idShort": "someSubmodel",
+  "id": "https://example.com/ids/sm/1?x=ü",
+  "semanticId": {
+    "type": "ExternalReference",
+    "keys": [
+      {
+        "type": "GlobalReference",
+        "value": "https://example.com/semantics/nameplate"
+      }
+    ]
+  },
+  "submodelElements": [
+    {
+      "idShort": "speed",
+      "valueType": "xs:double",
+      "value": "1.5",
+      "modelType": "Property"
+    },
+    {
+      "idShort": "motor",
+      "value": [
+        {
+          "idShort": "speed",
+          "valueType": "xs:double",
+          "value": "1.5",
+          "modelType": "Property"
+        }
+      ],
+      "modelType": "SubmodelElementCollection"
+    }
+  ],
+  "modelType": "Submodel"
+}

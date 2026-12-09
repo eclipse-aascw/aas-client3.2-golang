@@ -1,0 +1,8 @@
+{
+  "$condition": {
+    "$eq": [
+      {"$field": "$aas#idShort"},
+      {"$field": "$aas#assetInformation.assetType"}
+    ]
+  }
+}

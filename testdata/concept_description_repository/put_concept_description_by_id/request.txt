@@ -1,0 +1,20 @@
+PUT https://example.com/api/v3.2/concept-descriptions/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvY2QvMT94PcO8
+Accept: application/json
+Content-Type: application/json
+
+{
+  "idShort": "someConceptDescription",
+  "id": "https://example.com/ids/cd/1?x=ü",
+  "isCaseOf": [
+    {
+      "type": "ExternalReference",
+      "keys": [
+        {
+          "type": "GlobalReference",
+          "value": "0173-1#02-AAO677#002"
+        }
+      ]
+    }
+  ],
+  "modelType": "ConceptDescription"
+}

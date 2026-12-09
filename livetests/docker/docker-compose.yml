@@ -1,0 +1,303 @@
+# SPDX-FileCopyrightText: 2026 aas-client3.2-python AUTHORS
+#
+# SPDX-License-Identifier: MIT
+
+# NOTE (mristin):
+# We pin the images by their digests so that the runs are reproducible. The tags
+# are kept for readability. The setup follows examples/BaSyxMinimalExample of
+# https://github.com/eclipse-basyx/basyx-go-components at the tag v1.1.5.
+
+name: aas-client3-2-live-tests
+
+services:
+  db:
+    image: postgres:18@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+      POSTGRES_DB: basyxTestDB
+    command: ["postgres", "-c", "listen_addresses=*"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d basyxTestDB"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # NOTE (mristin):
+  # The configuration service creates the schema of the database, and exits.
+  basyx_configuration:
+    image: eclipsebasyx/basyxconfigurationservice-go:1.1.5@sha256:dadb52dcb345ec1695671217cb42d48f774f214ff018d133cbf36cf3ae109ef3
+    environment:
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin123
+      - POSTGRES_DBNAME=basyxTestDB
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # NOTE (mristin):
+  # We need this service to test the operations $signed, which give an AAS or
+  # a submodel as a JSON Web Signature (JWS, RS256, with the certificate in x5c).
+  #
+  # The repositories sign only if they are given an RSA private key and
+  # the certificate chain (JWS_PRIVATEKEYPATH and JWS_CERTIFICATECHAINPATH);
+  # otherwise, they answer $signed with 404. Rather than committing a private key
+  # to the repository, which secret scanners rightly flag, this service generates
+  # a throwaway key and a self-signed certificate on every start, writes them to
+  # the volume jws_keys, and exits. The repositories mount the volume read-only,
+  # and start only after this service completed. The key never leaves the Docker
+  # volume, and is worthless outside of the live tests.
+  #
+  # The files are readable by everyone, since the repositories may run as
+  # another user than root.
+  jws_keys:
+    image: python:3.12-slim@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30
+    volumes:
+      - jws_keys:/jws
+    command:
+      - sh
+      - -c
+      - >-
+        openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=aas-client3-2-live-tests"
+        -keyout /jws/private-key.pem -out /jws/certificate.pem
+        && chmod 0644 /jws/private-key.pem /jws/certificate.pem
+
+  aas_repository:
+    image: eclipsebasyx/aasrepository-go:1.1.5@sha256:f7ee733f7a0b02c7a488d5b24e47b2eb6cf524706f0b2616179d5d59c30ae9f4
+    ports:
+      - "127.0.0.1:${AAS_REPOSITORY_PORT:-5004}:5004"
+    environment:
+      - SERVER_PORT=5004
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin123
+      - POSTGRES_DBNAME=basyxTestDB
+      - ABAC_ENABLED=false
+      - GENERAL_EXTERNALURL=http://localhost:${AAS_REPOSITORY_PORT:-5004}
+      # NOTE (mristin):
+      # The history keeps the versions for $history; the default "off" keeps none.
+      - HISTORY_MODE=api
+      # NOTE (mristin):
+      # The key and the certificate for $signed; see the service jws_keys above.
+      - JWS_PRIVATEKEYPATH=/jws/private-key.pem
+      - JWS_CERTIFICATECHAINPATH=/jws/certificate.pem
+      # NOTE (mristin):
+      # The AAS repository invokes the operations of the submodels through
+      # the superpaths itself, with the same allowlist as the submodel
+      # repository; see the service operation_delegate below.
+      - SMREPO_DELEGATION_TRUSTED_HOSTS=127.0.0.1:8081
+    volumes:
+      - jws_keys:/jws:ro
+    depends_on:
+      basyx_configuration:
+        condition: service_completed_successfully
+      jws_keys:
+        condition: service_completed_successfully
+
+  submodel_repository:
+    image: eclipsebasyx/submodelrepository-go:1.1.5@sha256:555974417db36736cd40b5095758e1e42cd5cf549df41185d2887ef32319d702
+    ports:
+      - "127.0.0.1:${SUBMODEL_REPOSITORY_PORT:-5005}:5004"
+    environment:
+      - SERVER_PORT=5004
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin123
+      - POSTGRES_DBNAME=basyxTestDB
+      - ABAC_ENABLED=false
+      - GENERAL_EXTERNALURL=http://localhost:${SUBMODEL_REPOSITORY_PORT:-5005}
+      # NOTE (mristin):
+      # The history keeps the versions for $history; the default "off" keeps none.
+      - HISTORY_MODE=api
+      # NOTE (mristin):
+      # The key and the certificate for $signed; see the service jws_keys above.
+      - JWS_PRIVATEKEYPATH=/jws/private-key.pem
+      - JWS_CERTIFICATECHAINPATH=/jws/certificate.pem
+      # NOTE (mristin):
+      # The repository delegates the invocations of operations only to the hosts
+      # in this allowlist; see the service operation_delegate below.
+      - SMREPO_DELEGATION_TRUSTED_HOSTS=127.0.0.1:8081
+    volumes:
+      - jws_keys:/jws:ro
+    depends_on:
+      basyx_configuration:
+        condition: service_completed_successfully
+      jws_keys:
+        condition: service_completed_successfully
+
+  # NOTE (mristin):
+  # The concept description repository implements the profiles SSP-001 (full)
+  # and SSP-002 (query), but not SSP-003 (signature), so it needs no key for
+  # $signed.
+  concept_description_repository:
+    image: eclipsebasyx/conceptdescriptionrepository-go:1.1.5@sha256:1e10708e4c2c48a75867efc8ef9a4e30824399cf173a37e6ce787840affd197f
+    ports:
+      - "127.0.0.1:${CONCEPT_DESCRIPTION_REPOSITORY_PORT:-5006}:5004"
+    environment:
+      - SERVER_PORT=5004
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin123
+      - POSTGRES_DBNAME=basyxTestDB
+      - ABAC_ENABLED=false
+      - GENERAL_EXTERNALURL=http://localhost:${CONCEPT_DESCRIPTION_REPOSITORY_PORT:-5006}
+    depends_on:
+      basyx_configuration:
+        condition: service_completed_successfully
+
+  # NOTE (mristin):
+  # The registries serve their bulk operations together with /bulk/status and
+  # /bulk/result, which the live tests of the bulk operations need.
+  aas_registry:
+    image: eclipsebasyx/aasregistry-go:1.1.5@sha256:1e027f994025744a408dae90fb68fa4889194090ba1609cf8474845c562c650d
+    ports:
+      - "127.0.0.1:${AAS_REGISTRY_PORT:-5007}:5004"
+    environment:
+      - SERVER_PORT=5004
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin123
+      - POSTGRES_DBNAME=basyxTestDB
+      - ABAC_ENABLED=false
+      - GENERAL_EXTERNALURL=http://localhost:${AAS_REGISTRY_PORT:-5007}
+    depends_on:
+      basyx_configuration:
+        condition: service_completed_successfully
+
+  # NOTE (mristin):
+  # The submodel registry is a separate service from the AAS registry, which
+  # keeps the submodel descriptors of the shells (the superpaths) on its own.
+  submodel_registry:
+    image: eclipsebasyx/submodelregistry-go:1.1.5@sha256:94c1f3ec0b8bcf5cde4eb34ac74ad8a24cd5d7db155e5a1847a63eaff95d6a07
+    ports:
+      - "127.0.0.1:${SUBMODEL_REGISTRY_PORT:-5008}:5004"
+    environment:
+      - SERVER_PORT=5004
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin123
+      - POSTGRES_DBNAME=basyxTestDB
+      - ABAC_ENABLED=false
+      - GENERAL_EXTERNALURL=http://localhost:${SUBMODEL_REGISTRY_PORT:-5008}
+    depends_on:
+      basyx_configuration:
+        condition: service_completed_successfully
+
+  # NOTE (mristin):
+  # The discovery service links the shells to the IDs of their assets.
+  discovery:
+    image: eclipsebasyx/aasdiscovery-go:1.1.5@sha256:50908e03139f5099bbc78c4fcde79c0e15941b3d1bcda5a06abdbd481f70474d
+    ports:
+      - "127.0.0.1:${DISCOVERY_PORT:-5009}:5004"
+    environment:
+      - SERVER_PORT=5004
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin123
+      - POSTGRES_DBNAME=basyxTestDB
+      - ABAC_ENABLED=false
+      - GENERAL_EXTERNALURL=http://localhost:${DISCOVERY_PORT:-5009}
+    depends_on:
+      basyx_configuration:
+        condition: service_completed_successfully
+
+  # NOTE (mristin):
+  # The AASX file server keeps the packages, and processes the asynchronous
+  # uploads (/packages-async) as well.
+  aasx_file_server:
+    image: eclipsebasyx/aasxfileserver-go:1.1.5@sha256:f53140d01cfcd609a38cd21d15996276e9ac96936867263f85cc53d0144c272e
+    ports:
+      - "127.0.0.1:${AASX_FILE_SERVER_PORT:-5010}:5004"
+    environment:
+      - SERVER_PORT=5004
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin123
+      - POSTGRES_DBNAME=basyxTestDB
+      - ABAC_ENABLED=false
+      - GENERAL_EXTERNALURL=http://localhost:${AASX_FILE_SERVER_PORT:-5010}
+    depends_on:
+      basyx_configuration:
+        condition: service_completed_successfully
+
+  # NOTE (mristin):
+  # The AAS environment serves the Serialization API. It shares the database
+  # with the repositories, so it serializes the shells, the submodels and
+  # the concept descriptions which the tests store there.
+  aas_environment:
+    image: eclipsebasyx/aasenvironment-go:1.1.5@sha256:a969ac3fd0bd24709f217d5285635f3b4e2eaa1491c33d2fe4f877dcb899bd4b
+    ports:
+      - "127.0.0.1:${AAS_ENVIRONMENT_PORT:-5011}:5004"
+    environment:
+      - SERVER_PORT=5004
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin123
+      - POSTGRES_DBNAME=basyxTestDB
+      - ABAC_ENABLED=false
+      - GENERAL_EXTERNALURL=http://localhost:${AAS_ENVIRONMENT_PORT:-5011}
+    depends_on:
+      basyx_configuration:
+        condition: service_completed_successfully
+
+  # NOTE (mristin):
+  # We need this service to test the invocation of operations (/invoke,
+  # /invoke-async and their status and results).
+  #
+  # BaSyx Go does not execute an Operation itself. It forwards every invocation
+  # in a POST to the URL in the qualifier "invocationDelegation" of the operation,
+  # and gives the response back as the operation result. Without a service behind
+  # that URL, the repository answers every invocation with an error, and we could
+  # test only the error cases. The script operation_delegate.py is such a service,
+  # with a few fixed behaviors (echo, slow, failed, broken), one per URL path.
+  #
+  # The repository calls only the delegates in SMREPO_DELEGATION_TRUSTED_HOSTS,
+  # and checks both the host as written in the URL and every IP address it
+  # resolves to. A service name such as "operation_delegate" would therefore not
+  # do on its own: we would also have to list the IP address that Docker assigns,
+  # which changes from run to run, unless we fixed a subnet, which might collide
+  # with the networks on the machine or in the CI.
+  #
+  # Instead, the delegate shares the network namespace of the repository
+  # (network_mode "service:..."), so the repository reaches it at 127.0.0.1:8081,
+  # and the allowlist is simply "127.0.0.1:8081". The delegate listens only on
+  # the loopback, so it is reachable neither from the host nor from the other
+  # containers; nothing has to be published.
+  #
+  # The tests point the qualifier at http://127.0.0.1:8081/<behavior>.
+  operation_delegate:
+    image: python:3.12-slim@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30
+    network_mode: "service:submodel_repository"
+    volumes:
+      - ./operation_delegate.py:/operation_delegate.py:ro
+    command: ["python", "-u", "/operation_delegate.py"]
+    depends_on:
+      submodel_repository:
+        condition: service_started
+
+  # NOTE (mristin):
+  # The same delegate for the AAS repository, which executes the invocations
+  # through the superpaths (/shells/{aasIdentifier}/submodels/...) in its own
+  # process, and hence calls 127.0.0.1:8081 in its own network namespace.
+  aas_operation_delegate:
+    image: python:3.12-slim@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30
+    network_mode: "service:aas_repository"
+    volumes:
+      - ./operation_delegate.py:/operation_delegate.py:ro
+    command: ["python", "-u", "/operation_delegate.py"]
+    depends_on:
+      aas_repository:
+        condition: service_started
+
+volumes:
+  jws_keys:

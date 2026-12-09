@@ -1,0 +1,17 @@
+POST https://example.com/api/v3.2/shells/dXJuOmV4YW1wbGU6YWFzOjE/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8/submodel-elements/motor.list%5B0%5D/invoke-async
+Accept: application/json
+Content-Type: application/json
+
+{
+  "inputArguments": [
+    {
+      "value": {
+        "idShort": "speed",
+        "valueType": "xs:int",
+        "value": "5",
+        "modelType": "Property"
+      }
+    }
+  ],
+  "clientTimeoutDuration": "PT1S"
+}

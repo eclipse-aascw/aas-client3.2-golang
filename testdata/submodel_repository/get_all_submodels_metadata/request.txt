@@ -1,0 +1,2 @@
+GET https://example.com/api/v3.2/submodels/$metadata?idShort=someSubmodel&limit=1&cursor=abc
+Accept: application/json

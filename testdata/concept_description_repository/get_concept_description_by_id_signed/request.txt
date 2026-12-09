@@ -1,0 +1,2 @@
+GET https://example.com/api/v3.2/concept-descriptions/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvY2QvMT94PcO8/$signed
+Accept: text/plain

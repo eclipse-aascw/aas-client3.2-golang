@@ -1,0 +1,17 @@
+POST https://example.com/api/v3.2/submodels/aHR0cHM6Ly9leGFtcGxlLmNvbS9pZHMvc20vMT94PcO8/submodel-elements/control.start/invoke-async
+Accept: application/json
+Content-Type: application/json
+
+{
+  "inputArguments": [
+    {
+      "value": {
+        "idShort": "count",
+        "valueType": "xs:int",
+        "value": "5",
+        "modelType": "Property"
+      }
+    }
+  ],
+  "clientTimeoutDuration": "PT30S"
+}

@@ -1,0 +1,20 @@
+{
+  "$condition": {
+    "$eq": [
+      {
+        "$field": "$sm#semanticId"
+      },
+      {
+        "$strVal": "https://admin-shell.io/idta/nameplate/3/0/Nameplate"
+      }
+    ]
+  },
+  "$filters": [
+    {
+      "$fragment": "$sme.AddressInformation.Zipcode",
+      "$condition": {
+        "$boolean": false
+      }
+    }
+  ]
+}

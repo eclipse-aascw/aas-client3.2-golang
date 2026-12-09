@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 aas-client3.2-golang AUTHORS
+#
+# SPDX-License-Identifier: MIT
+
+# The configuration of golangci-lint, which CI runs. Run it locally with:
+#
+#   golangci-lint run ./...
+version: "2"
+
+linters:
+  # The standard linters (errcheck, govet, ineffassign, staticcheck and
+  # unused), and these.
+  enable:
+    - revive
+    - unparam
+  settings:
+    revive:
+      enable-default-rules: true
+      rules:
+        # The callbacks of the testing client and the handlers of the fake
+        # servers take parameters which they do not need; unparam reports the
+        # unused parameters of the functions which we call ourselves.
+        - name: unused-parameter
+          disabled: true
+    staticcheck:
+      checks:
+        # The default checks of golangci-lint.
+        - all
+        - -ST1000
+        - -ST1003
+        - -ST1016
+        - -ST1020
+        - -ST1021
+        - -ST1022
+        # De Morgan's law does not always make a condition easier to read.
+        - -QF1001
+  exclusions:
+    # The generated files, which carry "Code generated … DO NOT EDIT.", are
+    # excluded by default.
+    presets:
+      # Such as the errors of Close in a defer.
+      - std-error-handling
+    rules:
+      # The helpers of the tests take fixed arguments for readability.
+      - path: _test\.go
+        linters:
+          - unparam
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

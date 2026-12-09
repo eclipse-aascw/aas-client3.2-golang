@@ -1,0 +1,7 @@
+DELETE https://example.com/api/v3.2/bulk/submodel-descriptors
+Accept: application/json
+Content-Type: application/json
+
+[
+  "https://example.com/ids/sm/1?x=ü"
+]

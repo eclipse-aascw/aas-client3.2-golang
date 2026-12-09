@@ -1,0 +1,2 @@
+GET https://example.com/api/v3.2/submodel-descriptors?createdFrom=2026-01-02T03%3A04%3A05%2B00%3A00&updatedFrom=2026-06-07T08%3A09%3A10%2B00%3A00&limit=10&cursor=abc
+Accept: application/json
