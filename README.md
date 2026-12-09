@@ -26,7 +26,7 @@ the same design.
 ## Status
 
 The client implements all the operations of the specification. Version
-1.0.0-rc.1 is a release candidate, so the API can still change before 1.0.0.
+1.0.0-rc.2 is a release candidate, so the API can still change before 1.0.0.
 The [design document](docs/design.md) describes how the
 operations map to Go, and how the client is tested;
 [docs/operations.md](docs/operations.md) lists the function for each
