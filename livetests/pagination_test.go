@@ -27,24 +27,31 @@ const maxEmptyPagesInARow = 100
 // tests running until the timeout of go test, though, as the AASX Server does
 // for the shell descriptors.
 func followCursors[T any, P client.Page[T]](fetch func(cursor *string) (P, error)) iter.Seq2[T, error] {
-	emptyInARow := 0
-	return client.All(func(cursor *string) (P, error) {
-		page, err := fetch(cursor)
-		if err != nil {
-			return page, err
+	return func(yield func(T, error) bool) {
+		// NOTE: Every iteration counts on its own, as client.All starts anew.
+		emptyInARow := 0
+		for item, err := range client.All(func(cursor *string) (P, error) {
+			page, err := fetch(cursor)
+			if err != nil {
+				return page, err
+			}
+			if len(page.Result()) == 0 {
+				emptyInARow++
+			} else {
+				emptyInARow = 0
+			}
+			if emptyInARow >= maxEmptyPagesInARow {
+				var zero P
+				return zero, fmt.Errorf(
+					"the server gave %d empty pages in a row, each with a new cursor", emptyInARow)
+			}
+			return page, nil
+		}) {
+			if !yield(item, err) {
+				return
+			}
 		}
-		if len(page.Result()) == 0 {
-			emptyInARow++
-		} else {
-			emptyInARow = 0
-		}
-		if emptyInARow >= maxEmptyPagesInARow {
-			var zero P
-			return zero, fmt.Errorf(
-				"the server gave %d empty pages in a row, each with a new cursor", emptyInARow)
-		}
-		return page, nil
-	})
+	}
 }
 
 func idsPage(ids []string, cursor *string) *client.IDsResult {
@@ -92,5 +99,27 @@ func TestFollowCursorsThroughEmptyPagesBetweenItems(t *testing.T) {
 	}
 	if fmt.Sprint(got) != "[a b]" {
 		t.Fatalf("expected [a b], but got %v", got)
+	}
+}
+
+func TestFollowCursorsCountsEveryIterationAnew(t *testing.T) {
+	// NOTE: Two iterations over 60 empty pages are no run of 100.
+	ids := followCursors(func(cursor *string) (*client.IDsResult, error) {
+		next := 1
+		if cursor != nil {
+			next, _ = strconv.Atoi(*cursor)
+			next++
+		}
+		if next == 60 {
+			return idsPage(nil, nil), nil
+		}
+		return idsPage(nil, new(strconv.Itoa(next))), nil
+	})
+	for range 2 {
+		for _, err := range ids {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }

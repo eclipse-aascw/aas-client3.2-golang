@@ -331,11 +331,20 @@ func PathsFromJsonable(jsonable any) ([]string, error) {
 //
 // aas-core3.2 does not formalize the pages of bare identifiers, which the
 // queries with "$select": "id" and the Discovery API give, so we parse them
-// here. As everywhere else, only the structure is checked.
+// here. As everywhere else, only the structure is checked. As aas-core3.2
+// does, it refuses the properties which it does not know, since [AdaptPage]
+// leaves them only in a body without result, such as one with a misspelled
+// "results", which would otherwise give an empty page.
 func IDsFromJsonable(jsonable any) (*client.IDsResult, error) {
 	object, ok := jsonable.(map[string]any)
 	if !ok {
 		return nil, fmt.Errorf("expected a JSON object as the page, but got %T", jsonable)
+	}
+
+	for key := range object {
+		if key != "paging_metadata" && key != "result" {
+			return nil, fmt.Errorf("unexpected property %q in the page", key)
+		}
 	}
 
 	pagingJsonable, ok := object["paging_metadata"]

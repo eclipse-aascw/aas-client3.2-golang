@@ -117,6 +117,9 @@ func TestIDsFromJsonable(t *testing.T) {
 		nil,
 		[]any{},
 		map[string]any{"paging_metadata": map[string]any{}, "result": []any{1.0}},
+		// NOTE: AdaptPage leaves a misspelled result, which must not give an
+		// empty page.
+		map[string]any{"paging_metadata": map[string]any{}, "results": []any{"urn:a"}},
 	} {
 		if _, err := jsonbody.IDsFromJsonable(jsonable); err == nil {
 			t.Fatalf("%v: expected an error", jsonable)
