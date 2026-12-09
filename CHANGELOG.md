@@ -6,7 +6,9 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
-## 1.0.0-rc.2 (unreleased)
+## 1.0.0-rc.2 (2026-12-09)
+
+Fixes from the review of the Python client, which shares the design.
 
 ### Client
 
