@@ -87,6 +87,24 @@ func TestBulkPostSubmodelWithoutLocation(t *testing.T) {
 	}
 }
 
+// TestBulkPostSubmodelWithAValidStatusLocation checks that the check of the
+// location of the status reports no violation for a valid one. A location
+// which the check
+// refuses, such as one with /$value appended, is already refused by the
+// client.
+func TestBulkPostSubmodelWithAValidStatusLocation(t *testing.T) {
+	_, err := submodelregistry.BulkPostSubmodel(t.Context(), server(golden.Response{
+		StatusCode: http.StatusAccepted, Header: http.Header{"Location": {"/bulk/status/h-1"}},
+	}), []types.ISubmodelDescriptor{descriptor(submodelID)})
+	noViolation(t, err)
+
+	// NOTE: A query is no part of the path.
+	_, err = submodelregistry.BulkPostSubmodel(t.Context(), server(golden.Response{
+		StatusCode: http.StatusAccepted, Header: http.Header{"Location": {"/bulk/status/h-1?x=/y"}},
+	}), []types.ISubmodelDescriptor{descriptor(submodelID)})
+	noViolation(t, err)
+}
+
 func TestQuerySubmodelDescriptorIDsMustSelectTheIdentifiers(t *testing.T) {
 	aQuery := types.NewQuery(types.NewLogicalExpressionFromBooleanLiteral(types.NewBooleanLiteral(true)))
 	_, err := submodelregistry.QuerySubmodelDescriptorIDs(t.Context(), server(), aQuery, nil)

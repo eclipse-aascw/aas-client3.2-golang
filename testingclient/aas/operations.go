@@ -110,7 +110,7 @@ func InvokeOperationAsync(
 	return check.Do(c, func(s client.Server) (types.IOperationHandle, error) {
 		return aas.InvokeOperationAsync(ctx, s, submodelIdentifier, idShortPath, operationRequest)
 	}, func(x *check.Exchange, got types.IOperationHandle) {
-		c.Location(x)
+		c.InvocationStatusLocation(x)
 		c.Verifies("handle", got)
 	})
 }
@@ -135,7 +135,7 @@ func InvokeOperationAsyncValueOnly(
 	return check.Do(c, func(s client.Server) (types.IOperationHandle, error) {
 		return aas.InvokeOperationAsyncValueOnly(ctx, s, submodelIdentifier, idShortPath, operationRequest)
 	}, func(x *check.Exchange, got types.IOperationHandle) {
-		c.Location(x)
+		c.InvocationStatusLocation(x)
 		c.Verifies("handle", got)
 	})
 }

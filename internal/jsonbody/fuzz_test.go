@@ -144,7 +144,8 @@ func FuzzMarshalString(f *testing.F) {
 }
 
 // FuzzAdaptPage checks that AdaptPage keeps only paging_metadata with its
-// cursor and the result, unchanged, and leaves everything else as it is.
+// cursor and the result, unchanged, of an object with a result, and leaves
+// everything else as it is.
 func FuzzAdaptPage(f *testing.F) {
 	addSeeds(f)
 
@@ -168,9 +169,16 @@ func FuzzAdaptPage(f *testing.F) {
 		}
 
 		originalObject := original.(map[string]any)
+		_, hasResult := originalObject["result"]
+		if !hasResult && len(object) != len(originalObject) {
+			t.Fatalf("a property of an object without result was dropped: %#v", object)
+		}
 		for key, value := range object {
-			if key != "paging_metadata" && key != "result" {
+			if hasResult && key != "paging_metadata" && key != "result" {
 				t.Fatalf("the property %q was kept", key)
+			}
+			if !hasResult && key != "paging_metadata" && !reflect.DeepEqual(value, originalObject[key]) {
+				t.Fatalf("the property %q of an object without result was changed", key)
 			}
 			if key == "result" && !reflect.DeepEqual(value, originalObject[key]) {
 				t.Fatalf("the result was changed: %#v", value)

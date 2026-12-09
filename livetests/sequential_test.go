@@ -748,7 +748,7 @@ func TestSequential_PackageAsynchronousUpload(t *testing.T) {
 	aasIdentifier := uniqueIdentifier("aas")
 	t.Cleanup(func() {
 		ctx := context.Background()
-		for description, err := range client.All(func(cursor *string) (types.IGetPackageDescriptionsResult, error) {
+		for description, err := range followCursors(func(cursor *string) (types.IGetPackageDescriptionsResult, error) {
 			return clientaasxfileserver.GetAllAASXPackageIDs(ctx, server,
 				&clientaasxfileserver.GetAllAASXPackageIDsOptions{AASID: &aasIdentifier, Cursor: cursor})
 		}) {

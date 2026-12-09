@@ -583,6 +583,15 @@ func TestAcceptedConformant(t *testing.T) {
 	}
 }
 
+func TestAcceptedWithValueSuffixIsAViolation(t *testing.T) {
+	// NOTE: The client accepts /$value appended to the location of the
+	// status, but Part 2 does not define it.
+	_, err := submodelrepository.InvokeOperationAsyncValueOnly(t.Context(), server(golden.Response{
+		StatusCode: http.StatusAccepted, Header: http.Header{"Location": {"/x/op/operation-status/h-1/$value"}},
+	}), submodelID, "op", types.NewOperationRequestAsyncValueOnly("PT1S"))
+	violation(t, err, "/operation-status/{handleId}")
+}
+
 func TestRequestWithAnInvalidTimeout(t *testing.T) {
 	_, err := submodelrepository.InvokeOperationAsync(
 		t.Context(), server(), submodelID, "op", types.NewOperationRequestAsync("1 second"))

@@ -283,18 +283,22 @@ func TestAasRegistryShellDescriptors_PaginationWithAssetType(t *testing.T) {
 	}
 	slices.Sort(aasIdentifiers)
 
-	got := aasRegIDs(t, client.All(func(cursor *string) (types.IGetAssetAdministrationShellDescriptorsResult, error) {
-		return aasregistry.GetAllAssetAdministrationShellDescriptors(
-			c.ctx, c.server,
-			&aasregistry.GetAllAssetAdministrationShellDescriptorsOptions{
-				AssetType: &assetType, Limit: new(1), Cursor: cursor,
-			},
-		)
-	}))
-	slices.Sort(got)
-	if !slices.Equal(aasIdentifiers, got) {
-		t.Fatalf("Expected %v, got %v", aasIdentifiers, got)
-	}
+	expectFailureOn(t,
+		"the AASX Server lists no shell descriptors, but gives a new cursor on every empty page",
+		[]string{aasxServer31}, func(t testing.TB) {
+			got := aasRegIDs(t, followCursors(func(cursor *string) (types.IGetAssetAdministrationShellDescriptorsResult, error) {
+				return aasregistry.GetAllAssetAdministrationShellDescriptors(
+					c.ctx, c.server,
+					&aasregistry.GetAllAssetAdministrationShellDescriptorsOptions{
+						AssetType: &assetType, Limit: new(1), Cursor: cursor,
+					},
+				)
+			}))
+			slices.Sort(got)
+			if !slices.Equal(aasIdentifiers, got) {
+				t.Fatalf("Expected %v, got %v", aasIdentifiers, got)
+			}
+		})
 }
 
 func TestAasRegistryShellDescriptors_FilterByAssetKind(t *testing.T) {
@@ -472,7 +476,7 @@ func TestAasRegistrySuperpath_Pagination(t *testing.T) {
 	}
 	slices.Sort(submodelIdentifiers)
 
-	got := aasRegIDs(t, client.All(func(cursor *string) (types.IGetSubmodelDescriptorsResult, error) {
+	got := aasRegIDs(t, followCursors(func(cursor *string) (types.IGetSubmodelDescriptorsResult, error) {
 		return aasregistry.GetAllSubmodelDescriptorsThroughSuperpath(
 			c.ctx, c.server, aasIdentifier,
 			&aasregistry.GetAllSubmodelDescriptorsThroughSuperpathOptions{Limit: new(1), Cursor: cursor},
@@ -570,7 +574,7 @@ func TestAasRegistryQuery_Pagination(t *testing.T) {
 	slices.Sort(aasIdentifiers)
 
 	query := types.NewQuery(condition)
-	got := aasRegIDs(t, client.All(func(cursor *string) (types.IGetAssetAdministrationShellDescriptorsResult, error) {
+	got := aasRegIDs(t, followCursors(func(cursor *string) (types.IGetAssetAdministrationShellDescriptorsResult, error) {
 		return aasregistry.QueryAssetAdministrationShellDescriptors(
 			c.ctx, c.server, query,
 			&aasregistry.QueryAssetAdministrationShellDescriptorsOptions{Limit: new(1), Cursor: cursor},

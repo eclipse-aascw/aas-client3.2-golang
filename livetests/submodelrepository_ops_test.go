@@ -735,7 +735,7 @@ func TestSubmodelRecentChanges_Pagination(t *testing.T) {
 	)
 
 	var got []string
-	for change, err := range client.All(func(cursor *string) (types.IGetAllSubmodelsRecentChangesResult, error) {
+	for change, err := range followCursors(func(cursor *string) (types.IGetAllSubmodelsRecentChangesResult, error) {
 		return submodelrepository.GetAllSubmodelsRecentChanges(
 			t.Context(), s.server, &submodelrepository.GetAllSubmodelsRecentChangesOptions{
 				IDShort: new(s.idShort), Limit: new(1), Cursor: cursor,
@@ -857,7 +857,7 @@ func TestSubmodelQuery_Pagination(t *testing.T) {
 
 	query := types.NewQuery(smoIDShortIs(s.idShort))
 	var got []string
-	for submodel, err := range client.All(func(cursor *string) (types.IGetSubmodelsResult, error) {
+	for submodel, err := range followCursors(func(cursor *string) (types.IGetSubmodelsResult, error) {
 		return submodelrepository.QuerySubmodels(
 			t.Context(), s.server, query, &submodelrepository.QuerySubmodelsOptions{Limit: new(1), Cursor: cursor},
 		)
@@ -871,7 +871,7 @@ func TestSubmodelQuery_Pagination(t *testing.T) {
 
 	idsQuery := smoIDsQuery(smoIDShortIs(s.idShort))
 	var gotIDs []string
-	for identifier, err := range client.All(func(cursor *string) (*client.IDsResult, error) {
+	for identifier, err := range followCursors(func(cursor *string) (*client.IDsResult, error) {
 		return submodelrepository.QuerySubmodelIDs(
 			t.Context(), s.server, idsQuery, &submodelrepository.QuerySubmodelIDsOptions{Limit: new(1), Cursor: cursor},
 		)

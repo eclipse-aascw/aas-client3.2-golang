@@ -105,7 +105,7 @@ func discoveryPairs(specificAssetIDs []types.ISpecificAssetID) []string {
 func discoveryCollect(t *testing.T, fetch func(cursor *string) (*client.IDsResult, error)) []string {
 	t.Helper()
 	var result []string
-	for identifier, err := range client.All(fetch) {
+	for identifier, err := range followCursors(fetch) {
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -249,7 +249,7 @@ func TestAasRepository_SubmodelReferences(t *testing.T) {
 	}
 
 	listed := func() []string {
-		return aasRepoKeyValues(collect(t, client.All(
+		return aasRepoKeyValues(collect(t, followCursors(
 			func(cursor *string) (types.IGetReferencesResult, error) {
 				return aasrepository.GetAllSubmodelReferences(
 					t.Context(), server, aasIdentifier,
@@ -282,7 +282,7 @@ func TestAasRepository_PaginationWithIDShort(t *testing.T) {
 		aasRepoPost(t, server, aasRepoShell(aasIdentifier, &idShort, nil))
 	}
 
-	got := aasRepoShellIDs(collect(t, client.All(
+	got := aasRepoShellIDs(collect(t, followCursors(
 		func(cursor *string) (types.IGetAssetAdministrationShellsResult, error) {
 			return aasrepository.GetAllAssetAdministrationShells(
 				t.Context(), server,
@@ -294,7 +294,7 @@ func TestAasRepository_PaginationWithIDShort(t *testing.T) {
 	)))
 	assertEqual(t, aasIdentifiers, sorted(got...))
 
-	references := aasRepoKeyValues(collect(t, client.All(
+	references := aasRepoKeyValues(collect(t, followCursors(
 		func(cursor *string) (types.IGetReferencesResult, error) {
 			return aasrepository.GetAllAssetAdministrationShellsReference(
 				t.Context(), server,
@@ -688,7 +688,7 @@ func TestAasRecentChanges_Pagination(t *testing.T) {
 		aasRepoPostChanged(t, server, idShort, "2026-01-01T00:00:00Z"),
 		aasRepoPostChanged(t, server, idShort, "2026-01-01T00:00:00Z"))
 
-	changes := collect(t, client.All(
+	changes := collect(t, followCursors(
 		func(cursor *string) (types.IGetAllAssetAdministrationShellsRecentChangesResult, error) {
 			return aasrepository.GetAllAssetAdministrationShellsRecentChanges(
 				t.Context(), server,
@@ -774,7 +774,7 @@ func TestAasQuery_Pagination(t *testing.T) {
 		aasRepoPostWithIDShort(t, server, idShort).ID())
 
 	query := types.NewQuery(condition)
-	got := aasRepoShellIDs(collect(t, client.All(
+	got := aasRepoShellIDs(collect(t, followCursors(
 		func(cursor *string) (types.IGetAssetAdministrationShellsResult, error) {
 			return aasrepository.QueryAssetAdministrationShells(
 				t.Context(), server, query,
@@ -785,7 +785,7 @@ func TestAasQuery_Pagination(t *testing.T) {
 	assertEqual(t, aasIdentifiers, sorted(got...))
 
 	idsQuery := aasRepoIDsQuery(condition)
-	gotIDs := collect(t, client.All(
+	gotIDs := collect(t, followCursors(
 		func(cursor *string) (*client.IDsResult, error) {
 			return aasrepository.QueryAssetAdministrationShellIDs(
 				t.Context(), server, idsQuery,

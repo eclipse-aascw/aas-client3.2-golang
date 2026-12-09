@@ -46,6 +46,16 @@ func TestHandleFromLocation(t *testing.T) {
 	}
 }
 
+func TestValueSuffixOnlyForTheInvocations(t *testing.T) {
+	// NOTE: Part 2 defines no /$value for the status of the bulk operations.
+	if _, err := invocation.HandleFromLocation("/bulk/status/h-1/$value", "/bulk/status/"); err == nil {
+		t.Fatal("expected an error for /$value after the status of a bulk operation")
+	}
+	if got, err := invocation.HandleFromLocation("/bulk/status/h-1", "/bulk/status/"); err != nil || got != "h-1" {
+		t.Fatalf("expected the handle h-1, but got %q and %v", got, err)
+	}
+}
+
 func TestHandleIsEncodedAgainOnlyAsASegment(t *testing.T) {
 	if got, err := invocation.EncodeHandleID("h/1 x"); err != nil || got != "h%2F1%20x" {
 		t.Fatalf("unexpected encoding: %q, %v", got, err)
