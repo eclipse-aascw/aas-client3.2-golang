@@ -6,10 +6,14 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.1 (2026-12-09)
+
+Initial Go client for the HTTP/REST API V3.2.
 
 ### Client
 
+* Require Go 1.26 or later and aas-core3.2-golang 1.0.0-rc.1, whose types
+  the client sends and receives
 * Implement all the operations of the HTTP/REST API V3.2, one function per
   operation, in one package per API
 

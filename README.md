@@ -6,7 +6,9 @@ SPDX-License-Identifier: MIT
 
 # aas-client3.2-golang
 
+[![CI](https://github.com/eclipse-aascw/aas-client3.2-golang/actions/workflows/ci.yml/badge.svg)](https://github.com/eclipse-aascw/aas-client3.2-golang/actions/workflows/ci.yml)
 [![Reuse](https://github.com/eclipse-aascw/aas-client3.2-golang/actions/workflows/reuse.yml/badge.svg)](https://github.com/eclipse-aascw/aas-client3.2-golang/actions/workflows/reuse.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/eclipse-aascw/aas-client3.2-golang.svg)](https://pkg.go.dev/github.com/eclipse-aascw/aas-client3.2-golang)
 
 A Go client to interact with servers of Asset Administration Shells (AAS) over
 the HTTP/REST API, version 3.2.
@@ -23,8 +25,9 @@ the same design.
 
 ## Status
 
-The client implements all the operations of the specification and has not
-been released yet. The [design document](docs/design.md) describes how the
+The client implements all the operations of the specification. Version
+1.0.0-rc.1 is a release candidate, so the API can still change before 1.0.0.
+The [design document](docs/design.md) describes how the
 operations map to Go, and how the client is tested;
 [docs/operations.md](docs/operations.md) lists the function for each
 operation. The package `testingclient` mirrors the client and checks the
