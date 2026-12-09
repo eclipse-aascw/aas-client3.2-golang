@@ -13,8 +13,7 @@ SPDX-License-Identifier: MIT
 * Keep the unknown properties of a page without `result`, so that the
   de-serialization reports a misspelled `results` instead of giving an empty
   page. A page of identifiers, as from the Discovery API or a query with
-  `"$select": "id"`, now refuses a property other than `paging_metadata` and
-  `result` for the same reason
+  `"$select": "id"`, now also reports such a body without `result`
 * Accept `/$value` after the handle only in the location of the status of
   an invocation, not of a bulk operation; Part 2 defines it for neither
 

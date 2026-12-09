@@ -88,7 +88,8 @@ func TestBulkPostSubmodelWithoutLocation(t *testing.T) {
 }
 
 // TestBulkPostSubmodelWithAValidStatusLocation checks that the check of the
-// location of the status reports no valid one. A location which the check
+// location of the status reports no violation for a valid one. A location
+// which the check
 // refuses, such as one with /$value appended, is already refused by the
 // client.
 func TestBulkPostSubmodelWithAValidStatusLocation(t *testing.T) {
